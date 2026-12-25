@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.urls import path
 from two_factor.admin import AdminSiteOTPRequired
 
-from .alerts import TelegramError, telegram
+from .alerts import TelegramError, send
 from .management.commands.connect_bot import attach
 
 def name_in_authenticator():
@@ -60,12 +60,18 @@ class PanelSite(AdminSiteOTPRequired):
                 setattr(t, name, name in request.POST)
             t.save()
             messages.success(request, "Alert choices saved.")
+        elif action == "mail":
+            if key := request.POST.get("mail_key", "").strip():
+                t.set_mail_key(key)
+            t.mail_from = request.POST.get("mail_from", "").strip()
+            t.save()
+            messages.success(request, "Email settings saved.")
         elif action == "test":
-            ok = telegram("Test alert from your panel.")
+            ok = send("✅ <b>Connected</b>\nAlerts from your website arrive here.", [[("📩 Inbox", "cmd:inbox"), ("📊 Status", "cmd:status")]])
             (messages.success if ok else messages.error)(request, "Test sent. Check Telegram." if ok else "The test was not delivered. Connect the bot again.")
         elif action == "disconnect":
             t.set_token("")
-            t.bot = t.chat = t.code = ""
+            t.bot = t.chat = t.code = t.hook = ""
             t.save()
             messages.success(request, "Bot disconnected.")
         if action:

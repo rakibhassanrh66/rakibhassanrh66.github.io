@@ -24,10 +24,20 @@ VIRUSTOTAL_KEY=
 ENV
   echo "Created .env"
 fi
-docker compose up -d --build --remove-orphans
-for _ in $(seq 60); do
-  if curl -fs -H "Host: $(grep ^API_HOST= .env | cut -d= -f2)" http://127.0.0.1:8000/api/health >/dev/null; then echo "Server is up"; exit 0; fi
-  sleep 3
-done
+docker image inspect portfolio-server >/dev/null 2>&1 && docker tag portfolio-server portfolio-server:previous
+healthy() {
+  for _ in $(seq "$1"); do
+    if curl -fs -H "Host: $(grep ^API_HOST= .env | cut -d= -f2)" http://127.0.0.1:8000/api/health >/dev/null; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+docker compose up -d --build --remove-orphans || true
+if healthy 40; then docker image prune -f >/dev/null; echo "Server is up"; exit 0; fi
 docker compose logs --tail 40 web
+docker image inspect portfolio-server:previous >/dev/null 2>&1 || exit 1
+echo "New version failed. Going back to the previous one."
+docker tag portfolio-server:previous portfolio-server
+docker compose up -d --no-build
+healthy 30 && echo "Previous version is running again"
 exit 1

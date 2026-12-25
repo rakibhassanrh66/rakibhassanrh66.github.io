@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pypdf
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -14,7 +15,7 @@ from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from . import net, scan
-from .models import BlockedAddress, Certificate, Download, DownloadRecord, Message, Visit
+from .models import BlockedAddress, Certificate, Download, DownloadRecord, Message, Post, Visit
 
 PRIVATE = tempfile.mkdtemp()
 
@@ -50,6 +51,9 @@ LIMITS = {"LOOKUP_IP": False, "TELEGRAM_TOKEN": "", "VIRUSTOTAL_KEY": "", "CLAMA
 
 @override_settings(**LIMITS)
 class ContentTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
     def test_api_matches_bundled_file_and_follows_edits(self):
         call_command("seed_content", stdout=io.StringIO())
         live = self.client.get("/api/content").json()
@@ -57,12 +61,19 @@ class ContentTests(TestCase):
         self.assertEqual(live.keys(), bundled.keys())
         for key in ("profile", "social", "focus", "skills", "certificates", "awards", "documents", "downloads", "posts"):
             self.assertEqual(live[key], bundled[key], key)
+        for i in range(8):
+            Post.objects.create(title=f"Post {i}", date="2026-12-01", body="x")
+        self.assertEqual((len(self.client.get("/api/content").json()["posts"]), self.client.get("/api/content").json()["more"]), (6, True))
+        self.assertEqual(len(self.client.get("/api/posts?page=2").json()["posts"]), 2)
         Certificate.objects.create(title="New one", issuer="Issuer", order=1)
         self.assertEqual(self.client.get("/api/content").json()["certificates"][0]["title"], "New one")
 
 
 @override_settings(**LIMITS)
 class MessageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
     form = {"name": "Visitor", "email": "a@example.com", "message": "Hello"}
 
     def send(self, name=None, data=b"", **extra):
@@ -70,7 +81,7 @@ class MessageTests(TestCase):
         return self.client.post("/api/messages", {**self.form, **files, **extra}, HTTP_ORIGIN="http://localhost:5199")
 
     def work(self, **checks):
-        with patch.object(net, "check_email", return_value="ok"), patch.object(scan, "clamav", return_value=checks.get("av", "clean")), patch("portfolio.management.commands.worker.telegram") as t:
+        with patch.object(net, "check_email", return_value="ok"), patch.object(scan, "clamav", return_value=checks.get("av", "clean")), patch("portfolio.alerts.send", return_value=77) as t:
             call_command("worker", once=True)
         return t
 
@@ -121,6 +132,10 @@ class MessageTests(TestCase):
             self.work()
         self.assertEqual(Message.objects.filter(done=False).count(), 0)
         self.assertEqual(Message.objects.exclude(file="").get().verdict, "failed")
+
+    def test_same_message_is_stored_once(self):
+        self.assertEqual([self.send(key="abc").status_code for _ in range(2)], [201, 200])
+        self.assertEqual(Message.objects.count(), 1)
 
     def test_bot_trap_and_rate_limit(self):
         self.send(website="spam")
@@ -175,7 +190,9 @@ class TelegramTests(TestCase):
             if method == "getUpdates":
                 msg = lambda i, chat, text: {"update_id": i, "message": {"chat": {"id": chat, "type": "private"}, "text": text}}
                 return [msg(1, 666, "/start wrong"), msg(2, 42, "/start abc"), msg(3, 666, "/inbox"), msg(4, 42, "/status")]
-            sent.append(p["chat_id"])
+            if "chat_id" in p:
+                sent.append(p["chat_id"])
+            return {"message_id": 1}
 
         with patch.object(alerts, "call", side_effect=fake):
             alerts.poll()
@@ -184,10 +201,47 @@ class TelegramTests(TestCase):
         self.assertEqual(set(sent), {"42"})
         self.assertEqual(len(sent), 2)
 
+    def test_reply_buttons_and_hook(self):
+        from . import alerts, mail
+        from .models import Reply, Telegram
+
+        t = Telegram.load()
+        t.set_token("123:secret")
+        t.set_mail_key("mailkey")
+        t.chat, t.hook, t.mail_from = "42", "hooksecret", "me@example.com"
+        t.save()
+        self.assertNotIn("mailkey", Telegram.load().mail_key)
+        call_command("seed_content", stdout=io.StringIO())
+        msg = Message.objects.create(ip="8.8.8.8", name="<b>Eve</b>", email="a@example.com", body="hi <script>", telegram_id=900)
+        self.assertNotIn("<script>", alerts.message_card(msg))
+        self.assertIn("&lt;b&gt;Eve", alerts.message_card(msg))
+        chat = {"id": 42, "type": "private"}
+        push = lambda update, key="hooksecret": self.client.post("/api/telegram", json.dumps(update), content_type="application/json", HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=key).status_code
+        tap = lambda data, who=42: push({"callback_query": {"id": "1", "from": {"id": who}, "data": data, "message": {"message_id": 5}}})
+        with patch.object(alerts, "call", return_value={"message_id": 901}), patch.object(mail.requests, "post") as post:
+            post.return_value.ok = True
+            self.assertEqual(push({"message": {"chat": chat, "text": "/status"}}, "wrong"), 403)
+            tap("block:9.9.9.9", who=666)
+            self.assertFalse(BlockedAddress.objects.exists())
+            tap("block:9.9.9.9")
+            self.assertTrue(BlockedAddress.objects.filter(ip="9.9.9.9").exists())
+            tap("unblock:9.9.9.9")
+            self.assertFalse(BlockedAddress.objects.exists())
+            tap("mute:probes")
+            self.assertFalse(Telegram.load().probes)
+            for c in alerts.COMMANDS:
+                self.assertEqual(push({"message": {"chat": chat, "text": f"/{c}"}}), 200)
+            Message.objects.filter(pk=msg.pk).update(telegram_id=900)
+            push({"message": {"chat": chat, "text": "Thank you, Eve", "reply_to_message": {"message_id": 900}}})
+            self.assertEqual(post.call_args.kwargs["json"]["to"], ["a@example.com"])
+        self.assertEqual(Reply.objects.get().body, "Thank you, Eve")
+        self.assertTrue(Message.objects.get().read)
+
 
 @override_settings(**LIMITS)
 class SecurityTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.user = get_user_model().objects.create_superuser("owner", "o@example.com", "a-long-test-passphrase")
 
     def login(self):

@@ -37,3 +37,4 @@ edge/.wrangler/
 
 edge/node_modules/
 .cloudflare/
+edge/.account.txt

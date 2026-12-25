@@ -54,7 +54,7 @@ export default function HeroSection({ theme, ready, onStage }: Props) {
     tl.fromTo('.hero-frame', { scale: 1, borderRadius: 0 }, { scale: () => (innerWidth < 768 ? 0.7 : 0.52), borderRadius: 28, duration: 1 }, 0)
       .to('.hero-ui', { autoAlpha: 0, y: -30, duration: 0.25 }, 0)
       .fromTo('.hero-signature path', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.45, stagger: 0.3, ease: 'none' }, 0.55);
-    ScrollTrigger.create({ trigger: root.current, start: '14% top', end: 'bottom top', toggleClass: { targets: document.documentElement, className: 'folded' } });
+    ScrollTrigger.create({ trigger: root.current, start: '14% top', end: 'max', toggleClass: { targets: document.documentElement, className: 'folded' } });
     if (stage) {
       tl.to(stage.state, { filter: 1, duration: 0.8 }, 0.1);
       tl.to(stage.state, { intensity: 0, duration: 0.15 }, 0.3);

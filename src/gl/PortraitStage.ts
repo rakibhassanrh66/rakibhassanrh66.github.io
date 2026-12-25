@@ -138,7 +138,7 @@ export class PortraitStage {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, 0);
     this.canvas = this.renderer.domElement;
-    this.dpr = Math.min(devicePixelRatio, 1.75);
+    this.dpr = Math.min(devicePixelRatio, 2);
     this.pass = new ScreenPass(this.renderer);
     this.fluid = new FluidMask(this.pass);
     const target = () => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
@@ -229,16 +229,18 @@ export class PortraitStage {
     this.composite.uniforms.uAspect.value = aspect;
 
     // Narrow screens scale the bust down and keep its lower edge just out of frame.
-    const s = Math.min(1, aspect / 0.74);
-    const y = s === 1 ? -0.27 : -1.06 + (PLANE_H * s) / 2;
+    // The hair starts below the title on upright phones and tablets, and near the top elsewhere.
+    const upright = w < 900 && aspect < 1;
+    const s = Math.min(1, aspect / 0.8);
+    const y = Math.min(-1.06 + (PLANE_H * s) / 2, (upright ? 0.4 : 0.76) - 1.03 * s);
     for (const rig of this.rigs) {
       rig.scale.setScalar(s);
       rig.position.y = y;
     }
-    // Middle of the face in the photo is about (302, 382) of 706 x 900.
+    // Middle of the face in the photo is about (311, 375) of 706 x 900.
     const unit = PLANE_H / 900;
     for (const o of [this.mask.group, this.mask.wire]) {
-      o.position.set((302 - 353) * unit + this.portrait.position.x, (450 - 382) * unit, 0.02);
+      o.position.set((311 - 353) * unit + this.portrait.position.x, (450 - 375) * unit, 0.02);
       o.rotation.order = 'YXZ';
     }
   }
@@ -287,7 +289,7 @@ export class PortraitStage {
     const sway = this.reduced ? 0 : 1;
     this.camera.position.set(this.look.x * 0.2 * sway, this.look.y * 0.1 * sway, CAMERA_Z + this.state.filter * 0.5);
     this.camera.lookAt(0, 0, 0);
-    for (const o of [this.mask.group, this.mask.wire]) o.rotation.set(0.04 - this.look.y * 0.03, -0.26 + this.look.x * 0.05, 0.06);
+    for (const o of [this.mask.group, this.mask.wire]) o.rotation.set(0.04 - this.look.y * 0.03, -0.2 + this.look.x * 0.05, 0.05);
 
     const wire = this.mask.wireMaterial.uniforms;
     this.mask.time.value = this.clock;

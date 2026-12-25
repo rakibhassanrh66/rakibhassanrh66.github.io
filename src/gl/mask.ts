@@ -4,8 +4,8 @@ import * as THREE from 'three';
  * Security face shield: a curved black visor with binary code falling inside it.
  * Units match the portrait plane, with the origin at the middle of the face.
  */
-const HALF_W = 0.435;
-const HALF_H = 0.53;
+const HALF_W = 0.383;
+const HALF_H = 0.472;
 const RINGS = 48;
 const SEGMENTS = 192;
 
@@ -21,8 +21,8 @@ function outline(a: number) {
 /** Wraps the flat outline around the face. The centre ridge gives it a planed look. */
 function wrap(x: number, y: number, lift = 0) {
   const px = x * HALF_W, py = y * HALF_H;
-  const ridge = 0.03 * (1 - Math.min(1, Math.abs(x) * 2.4)) * (y < 0.1 ? 1 : Math.max(0, 1 - (y - 0.1) * 2));
-  return new THREE.Vector3(px, py, 0.3 - 0.33 * x * x - 0.1 * y * y + ridge + lift);
+  const ridge = 0.022 * (1 - Math.min(1, Math.abs(x) * 2.4)) * (y < 0.1 ? 1 : Math.max(0, 1 - (y - 0.1) * 2));
+  return new THREE.Vector3(px, py, 0.15 - 0.26 * x * x - 0.07 * y * y + ridge + lift);
 }
 
 function plate(rings: number, segments: number, from = 0, to = 1, lift = 0) {
@@ -129,10 +129,10 @@ export function buildMask(atlas: THREE.Texture) {
 
   // Temple modules with status lights, and filter slots at the jaw.
   for (const side of [-1, 1]) {
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.17), frame);
-    pod.position.set(side * 0.445, 0.05, -0.09);
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.11, 0.012), light);
-    led.position.set(side * 0.473, 0.05, -0.04);
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.17, 0.15), frame);
+    pod.position.set(side * 0.392, 0.05, -0.14);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.09, 0.012), light);
+    led.position.set(side * 0.412, 0.05, -0.09);
     group.add(pod, led);
     for (let i = 0; i < 4; i++) {
       const at = wrap(side * (0.24 + i * 0.075), -0.72 + i * 0.05, 0.004);

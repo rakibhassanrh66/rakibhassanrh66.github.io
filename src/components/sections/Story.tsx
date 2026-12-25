@@ -58,12 +58,12 @@ export default function Story() {
           <div className="track">
             {journey.map((s, i) => (
               <article key={i} className={`stop stop-${i % 4} ${s.art === 'mask' || s.art === 'jacket' ? 'is-tall' : ''} ${s.quote ? 'is-quote' : ''}`}>
-                {s.quote ? (<><p className="serif">{s.quote}.</p><Signature /></>) : (<>
+                {s.quote ? (<><p className="serif">{s.quote.replace(/\.*$/, '.')}</p><Signature /></>) : (<>
                   <p className="when">{s.when}</p>
                   {s.art && <div className={`art art-${s.art}`}>
                     {s.art === 'mask' && <img src="/images/masked.webp" alt="" loading="lazy" />}
                     {s.art === 'jacket' && <img src="/images/coat.webp" alt="Rakib Hassan in a dark coat" loading="lazy" />}
-                    {s.art === 'grid' && <img src="/images/hero-bg.jpg" alt="" loading="lazy" />}
+                    {s.art === 'grid' && <img src="/images/hero-bg.webp" alt="" loading="lazy" />}
                     {s.art === 'network' && <Contours />}
                   </div>}
                   <h3>{s.title}</h3>

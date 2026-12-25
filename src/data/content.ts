@@ -7,8 +7,8 @@ export interface Certificate { title: string; issuer: string; date: string; text
 export interface Stop { when: string; title: string; note: string; quote?: string; art: string }
 export interface Post { title: string; date: string; body: string; image: string; url: string }
 export interface Download { title: string; text: string; version: string; date: string; size: number; sha256: string; count: number; url: string }
-export type Content = Omit<typeof bundled, 'projects' | 'certificates' | 'journey' | 'posts' | 'downloads'> & {
-  projects: Project[]; certificates: Certificate[]; journey: Stop[]; posts: Post[]; downloads: Download[];
+export type Content = Omit<typeof bundled, 'projects' | 'certificates' | 'journey' | 'posts' | 'downloads' | 'more'> & {
+  projects: Project[]; certificates: Certificate[]; journey: Stop[]; posts: Post[]; downloads: Download[]; more: boolean;
 };
 
 /** Address of the Django backend. Empty means the site runs on the bundled content only. */

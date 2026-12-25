@@ -3,7 +3,7 @@ import sys
 
 from django.core.management.base import BaseCommand, CommandError
 
-from portfolio.alerts import TelegramError, call
+from portfolio.alerts import TelegramError, call, connect_hook
 from portfolio.models import Telegram
 
 
@@ -23,12 +23,10 @@ def attach(token):
     """Checks the token, sets the bot's texts and commands, and creates a one-time code for the owner's chat."""
     t = Telegram.load()
     me = call(token, "getMe")
-    call(token, "deleteWebhook")
-    call(token, "setMyCommands", commands=[
-        {"command": "inbox", "description": "Unread messages"}, {"command": "visits", "description": "Latest visitors"}, {"command": "status", "description": "Last 24 hours"},
-    ])
     call(token, "setMyShortDescription", short_description="Private alerts from Rakib Hassan's website.")
     t.set_token(token)
     t.bot, t.chat, t.offset, t.code = me["username"], "", 0, secrets.token_hex(6)
+    t.hook = ""
     t.save()
+    connect_hook(t)
     return t

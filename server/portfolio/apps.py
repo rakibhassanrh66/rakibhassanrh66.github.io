@@ -15,5 +15,15 @@ class PortfolioConfig(AppConfig):
 
         name_in_authenticator()
 
+        from django.core.cache import cache
+        from django.db.models.signals import post_delete, post_save
+
+        def forget(sender, **kwargs):
+            if sender.__module__ == "portfolio.models" and sender.__name__ not in ("Visit", "Heartbeat", "Message", "DownloadRecord"):
+                cache.delete_many(["content", "blocked"])
+
+        for signal in (post_save, post_delete):
+            signal.connect(forget, weak=False, dispatch_uid="forget-cache")
+
         user_logged_in.connect(on_login)
         user_locked_out.connect(on_lockout)

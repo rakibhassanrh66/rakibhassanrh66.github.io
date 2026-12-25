@@ -1,10 +1,14 @@
+import hmac
 import json
+import logging
 from datetime import timedelta
 from pathlib import PurePath
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db.models import F
 from django.http import FileResponse, HttpResponse, JsonResponse
@@ -14,9 +18,13 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.views.static import serve
 
+from . import alerts
 from . import models as m
 from .net import client_ip
 from .scan import fingerprint, type_problem
+
+log = logging.getLogger(__name__)
+POSTS = 6
 
 
 def health(request):
@@ -45,15 +53,51 @@ def media(field):
 
 @require_GET
 def content(request):
-    """The whole site in the same shape as src/data/content.json."""
+    """The whole site in the same shape as src/data/content.json. Kept in the cache until something is edited."""
+    ready = cache.get("content")
+    if ready is None:
+        ready = build_content()
+        cache.set("content", ready, 600)
+    if ready is False:
+        return JsonResponse({"error": "No content yet. Run seed_content."}, status=503)
+    response = JsonResponse(ready)
+    response["Cache-Control"] = "public, max-age=60"
+    return response
+
+
+def post_row(p):
+    return {"title": p.title, "date": f"{p.date:%d %B %Y}", "body": p.body, "image": media(p.image), "url": p.url}
+
+
+@require_GET
+def older_posts(request):
+    page = Paginator(m.Post.objects.filter(visible=True), POSTS).get_page(request.GET.get("page"))
+    return JsonResponse({"posts": [post_row(p) for p in page], "next": page.next_page_number() if page.has_next() else None})
+
+
+@csrf_exempt
+@require_POST
+def telegram_hook(request):
+    t = m.Telegram.load()
+    if not t.hook or not hmac.compare_digest(request.headers.get("X-Telegram-Bot-Api-Secret-Token", ""), t.hook):
+        return HttpResponse(status=403)
+    try:
+        alerts.handle(t, json.loads(request.body))
+    except Exception:  # an error answer would make Telegram repeat the same update for hours
+        log.exception("Telegram update failed")
+    return HttpResponse("ok")
+
+
+def build_content():
     def rows(model, *fields):
         return [{f: getattr(o, f) for f in fields} for o in model.objects.filter(visible=True)]
 
     profile = m.Profile.objects.values("name", "role", "location", "email", "phone", "address", "tagline", "statement", "summary", "defend", "build").first()
     if not profile:
-        return JsonResponse({"error": "No content yet. Run seed_content."}, status=503)
+        return False
     shown = lambda model: model.objects.filter(visible=True)
-    response = JsonResponse({
+    posts = shown(m.Post)
+    return {
         "profile": profile,
         "social": rows(m.SocialLink, "name", "url"),
         "focus": rows(m.Focus, "title", "icon", "problem", "text", "tools"),
@@ -62,12 +106,11 @@ def content(request):
         "skills": rows(m.SkillGroup, "group", "icon", "items"),
         "certificates": [{"title": c.title, "issuer": c.issuer, "date": c.date, "text": c.text, "url": c.url, "image": media(c.image)} for c in shown(m.Certificate)],
         "awards": rows(m.Award, "year", "title", "text"),
-        "posts": [{"title": p.title, "date": f"{p.date:%d %B %Y}", "body": p.body, "image": media(p.image), "url": p.url} for p in shown(m.Post)],
+        "posts": [post_row(p) for p in posts[:POSTS]],
+        "more": posts.count() > POSTS,
         "downloads": [{"title": d.title, "text": d.text, "version": d.version, "date": f"{d.date:%d %B %Y}", "size": d.size, "sha256": d.sha256, "count": d.count, "url": f"{settings.API_URL}/get/{d.pk}"} for d in shown(m.Download)],
         "documents": [{"label": d.label, "url": media(d.file) or d.link} for d in shown(m.Document)],
-    })
-    response["Cache-Control"] = "public, max-age=60"
-    return response
+    }
 
 
 def too_many(model, ip, limit, **window):
@@ -106,7 +149,10 @@ def receive_message(request):
         return JsonResponse({"error": "Enter a valid email address."}, status=400)
     if not name or not body or len(name) > 120 or len(body) > 5000:
         return JsonResponse({"error": "Fill in your name and a message of up to 5000 characters."}, status=400)
-    message = m.Message(ip=ip, name=name, email=email, body=body, agent=request.headers.get("User-Agent", "")[:400])
+    key = request.POST.get("key", "")[:64] or None
+    if key and m.Message.objects.filter(key=key).exists():  # the same message sent again after a lost answer
+        return JsonResponse({"ok": True})
+    message = m.Message(key=key, ip=ip, name=name, email=email, body=body, agent=request.headers.get("User-Agent", "")[:400])
     upload = request.FILES.get("file")
     if upload:
         if upload.size > settings.MAX_ATTACHMENT:

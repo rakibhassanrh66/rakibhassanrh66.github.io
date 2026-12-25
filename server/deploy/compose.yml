@@ -4,11 +4,16 @@ x-app: &app
   build: { context: ../.., dockerfile: server/Dockerfile }
   image: portfolio-server
   env_file: .env
-  environment: { MEDIA_ROOT: /data/media, PRIVATE_ROOT: /data/private, CLAMAV_HOST: clamav }
+  environment: { REDIS_URL: "redis://redis:6379/0", MEDIA_ROOT: /data/media, PRIVATE_ROOT: /data/private, CLAMAV_HOST: clamav }
   volumes: [files:/data]
   restart: unless-stopped
-  depends_on: { db: { condition: service_healthy } }
+  depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
 services:
+  redis: # cache only, nothing is lost when it restarts
+    image: redis:8-alpine
+    command: redis-server --save "" --maxmemory 128mb --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
   db:
     image: postgres:17-alpine
     env_file: .env
@@ -17,7 +22,7 @@ services:
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U portfolio"], interval: 5s, retries: 20 }
   web:
     <<: *app
-    command: sh -c "python manage.py migrate --noinput && python manage.py seed_content && exec gunicorn config.wsgi -b 0.0.0.0:8000 -w 2 --threads 8 --timeout 600 --access-logfile -"
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed_content && exec gunicorn config.wsgi -b 0.0.0.0:8000 -w 2 --threads 8 --timeout 600"
     ports: ["127.0.0.1:8000:8000"]
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"], interval: 10s, retries: 12 }
   worker:

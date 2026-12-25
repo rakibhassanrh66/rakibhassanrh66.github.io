@@ -213,6 +213,9 @@ class Message(Origin):
     email = models.EmailField()
     body = models.TextField()
     email_check = models.CharField(max_length=20, blank=True)
+    key = models.CharField(max_length=64, null=True, unique=True, editable=False)
+    telegram_id = models.BigIntegerField(null=True, editable=False)
+    ask_id = models.BigIntegerField(null=True, editable=False)
     summary = models.TextField("AI summary", blank=True)
     read = models.BooleanField(default=False)
     filename = models.CharField(max_length=160, blank=True)
@@ -223,6 +226,20 @@ class Message(Origin):
 
     def __str__(self):
         return f"{self.name}, {self.created:%d %b %H:%M}"
+
+
+class Reply(models.Model):
+    message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name="replies")
+    body = models.TextField()
+    via = models.CharField(max_length=10)
+    problem = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "replies"
+
+    def __str__(self):
+        return f"{self.created:%d %b %H:%M}"
 
 
 class Visit(Origin):
@@ -247,6 +264,9 @@ class Telegram(models.Model):
     chat = models.CharField(max_length=40, blank=True)
     code = models.CharField(max_length=20, blank=True)
     offset = models.BigIntegerField(default=0)
+    hook = models.CharField(max_length=64, blank=True)
+    mail_key = models.TextField(blank=True, editable=False)
+    mail_from = models.EmailField(blank=True)
     messages = models.BooleanField("New messages, with sender and file check", default=True)
     downloads = models.BooleanField("File downloads", default=True)
     logins = models.BooleanField("Panel logins and lockouts", default=True)
@@ -268,6 +288,15 @@ class Telegram(models.Model):
         try:
             return self._box().decrypt(self.token.encode()).decode() if self.token else settings.TELEGRAM_TOKEN
         except InvalidToken:  # SECRET_KEY changed: the bot must be connected again
+            return ""
+
+    def set_mail_key(self, value):
+        self.mail_key = self._box().encrypt(value.encode()).decode() if value else ""
+
+    def get_mail_key(self):
+        try:
+            return self._box().decrypt(self.mail_key.encode()).decode() if self.mail_key else ""
+        except InvalidToken:
             return ""
 
     def get_chat(self):

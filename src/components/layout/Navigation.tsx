@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { useContent } from '@/data/content';
 import { gsap, jumpTo, lockScroll, reducedMotion, useGSAP } from '@/lib/motion';
 import { Roll } from '@/components/ui/Btn';
@@ -19,6 +19,7 @@ export default function Navigation({ isDark, onToggleTheme, active, tone, onTrav
   const [hover, setHover] = useState(-1);
   const search = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
+  const slowQuery = useDeferredValue(query); // typing stays smooth while the list catches up
   const { projects, skills, certificates, social, documents, posts, downloads } = useContent();
   const pages = posts.length || downloads.length ? [...PAGES.slice(0, -1), { id: 'updates', label: 'Updates' }, ...PAGES.slice(-1)] : PAGES;
   const index = [
@@ -64,7 +65,7 @@ export default function Navigation({ isDark, onToggleTheme, active, tone, onTrav
     gsap.to('.tiles > :nth-child(even)', { yPercent: y, duration: 1.6, ease: 'power2.out', overwrite: 'auto' });
   });
 
-  const hits = index.filter((r) => r.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8);
+  const hits = index.filter((r) => r.label.toLowerCase().includes(slowQuery.trim().toLowerCase())).slice(0, 8);
   const pick = (to: string) => { search.current?.close(); setQuery(''); jumpTo(to); };
 
   return (

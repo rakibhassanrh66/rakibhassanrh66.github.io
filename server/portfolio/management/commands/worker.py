@@ -4,23 +4,32 @@ from datetime import timedelta
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 from django.utils import timezone
 
 from portfolio import net, scan
-from portfolio.alerts import poll, telegram
-from portfolio.models import DownloadRecord, Heartbeat, Message, Visit
+from portfolio import alerts
+from portfolio.awake import stay_awake
+from portfolio.models import DownloadRecord, Heartbeat, Message, Telegram, Visit
 
 log = logging.getLogger("portfolio.worker")
 
 
 def attempt(label, fn, fallback):
     """One failed lookup must not stop the rest, but it is always logged and shown as unchecked."""
+    if cache.get(f"rest:{label}"):  # it kept failing, so leave it alone for five minutes
+        return fallback
     try:
-        return fn()
+        result = fn()
+        cache.delete(f"fails:{label}")
+        return result
     except (requests.RequestException, OSError, RuntimeError, KeyError, ValueError) as e:
         log.warning("%s failed: %s", label, type(e).__name__)
+        cache.add(f"fails:{label}", 0, 300)
+        if cache.incr(f"fails:{label}") >= 3:
+            cache.set(f"rest:{label}", True, 300)
         return fallback
 
 
@@ -55,28 +64,21 @@ def handle_message(msg):
     msg.summary = attempt("AI summary", lambda: summarise(msg.body), "")
     msg.done = True
     msg.save()
-    place = ", ".join(filter(None, (msg.city, msg.country))) or "unknown place"
-    lines = [f"New message from {msg.name}", f"{msg.email} (mail check: {msg.email_check})", f"{msg.ip}, {place}{', VPN or proxy' if msg.masked else ''}"]
-    if msg.file:
-        lines.append(f"File: {msg.filename} is {msg.verdict}. {msg.report}")
-    telegram("\n".join([*lines, "", msg.body[:1500]]), "messages")
+    alerts.send_message_card(msg, "messages")
 
 
 def handle_visit(visit):
     locate(visit)
     visit.done = True
     visit.save()
-    if visit.probe:
-        telegram(f"Attack probe\n{visit.ip}, {visit.city} {visit.country}\nAsked for: {visit.path}\n{visit.provider}", "probes")
-    else:
-        telegram(f"Visit: {visit.path}\n{visit.ip}, {visit.city} {visit.country}", "visits")
+    (alerts.send_probe if visit.probe else alerts.send_visit)(visit)
 
 
 def handle_download(record):
     locate(record)
     record.done = True
     record.save()
-    telegram(f"Download: {record.item}\n{record.ip}, {record.city} {record.country}{', VPN or proxy' if record.masked else ''}", "downloads")
+    alerts.send_download(record)
 
 
 def guarded(handler, row):
@@ -89,7 +91,7 @@ def guarded(handler, row):
         if isinstance(row, Message) and row.verdict == "waiting":  # stays locked
             failed |= {"verdict": "failed", "report": "The checks failed, so this file stays locked."}
         type(row).objects.filter(pk=row.pk).update(**failed)
-        telegram(f"A {type(row).__name__.lower()} could not be checked. Look at it in the panel.", "messages")
+        alerts.send(f"⚠️ <b>A {type(row).__name__.lower()} could not be checked.</b> Look at it in the panel.", kind="messages")
 
 
 def run_once():
@@ -103,6 +105,15 @@ def run_once():
         model.objects.filter(created__lt=timezone.now() - timedelta(days=settings.VISIT_DAYS)).delete()
 
 
+def hook_up():
+    t = Telegram.load()
+    if t.get_token():
+        try:
+            alerts.connect_hook(t)
+        except alerts.TelegramError as e:
+            log.error("%s", e)
+
+
 class Command(BaseCommand):
     help = "Checks new messages, attachments and visits, and sends Telegram alerts."
 
@@ -110,12 +121,13 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true")
 
     def handle(self, once, **options):
-        logging.basicConfig(level=logging.INFO)
+        hook_up()
         while True:
             close_old_connections()
             Heartbeat.objects.update_or_create(pk=1)
             run_once()
-            poll()
+            alerts.poll()
+            stay_awake()
             if once:
                 return
             time.sleep(5)

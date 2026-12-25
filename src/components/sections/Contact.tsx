@@ -9,6 +9,7 @@ const MAX = 5 * 1024 * 1024;
 export default function Contact() {
   const { profile } = useContent();
   const form = useRef<HTMLFormElement>(null);
+  const key = useRef(crypto.randomUUID()); // the server ignores a second copy with the same key
   const [status, setStatus] = useState<Status>('idle');
   const [note, setNote] = useState('');
 
@@ -18,15 +19,17 @@ export default function Contact() {
     const file = data.get('file') as File | null;
     if (file && file.size > MAX) { setStatus('error'); setNote('The file is larger than 5 MB. Choose a smaller one.'); return; }
     if (!file?.size) data.delete('file');
+    data.set('key', key.current);
     setStatus('sending');
     try {
       // Without the Django backend, the older mail function takes text only.
       const plain = { name: data.get('name'), email: data.get('email'), message: data.get('message') };
       const res = API
-        ? await fetch(`${API}/api/messages`, { method: 'POST', body: data })
+        ? await fetch(`${API}/api/messages`, { method: 'POST', body: data, signal: AbortSignal.timeout(75_000) })
         : await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plain) });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Server answered ${res.status}`);
       form.current!.reset();
+      key.current = crypto.randomUUID();
       setStatus('sent');
       setNote('');
     } catch (err) {

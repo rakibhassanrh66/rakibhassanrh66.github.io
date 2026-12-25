@@ -21,6 +21,8 @@ urlpatterns = [
     path("api/content", views.content),
     path("api/messages", views.receive_message),
     path("get/<int:pk>", views.get_file),
+    path("api/posts", views.older_posts),
+    path("api/telegram", views.telegram_hook),
     path("api/visit", views.record_visit),
     re_path(r"^media/(?P<path>.+)$", views.media_file),
     path("", RedirectView.as_view(url="/panel/")),

@@ -2,11 +2,13 @@ from datetime import timedelta
 
 from django import template
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Count
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.html import format_html
 
+from portfolio.logs import speed
 from portfolio.models import DownloadRecord, Heartbeat, Message, Telegram, Visit
 
 register = template.Library()
@@ -56,10 +58,13 @@ def overview(context):
         "days": [{"date": d, "n": n, "h": round(n / top * 100)} for d, n in days],
         "total": sum(n for _, n in days),
         "countries": recent.exclude(country="").values("country").annotate(n=Count("id")).order_by("-n")[:5],
+        "speed": speed(),
+        "awake": cache.get("awake", ""),
         "latest": Message.objects.all()[:4] if may["message"] else [],
         "status": [
             ("Background worker", bool(beat and beat.at > now - timedelta(minutes=2)), "Running", "Stopped"),
             ("Telegram alerts", bool(t.get_token() and t.get_chat()), "Connected", "Not connected"),
+            ("Email replies", bool(t.get_mail_key() and t.mail_from), "Sent by the server", "Gmail drafts"),
             ("ClamAV scanner", bool(settings.CLAMAV_HOST), "On", "Off on this computer"),
             ("VirusTotal lookup", bool(settings.VIRUSTOTAL_KEY), "On", "No key"),
         ],

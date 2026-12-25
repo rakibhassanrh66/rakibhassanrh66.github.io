@@ -5,7 +5,8 @@
       {% if total %}<ol>{% for d in days %}<li style="--h:{{ d.h }};--i:{{ forloop.counter0 }}" title="{{ d.date|date:'j M' }}: {{ d.n }}"><i></i><small>{{ d.date|date:"j" }}</small><span class="visually-hidden">{{ d.date|date:"j F" }}: {{ d.n }} visits</span></li>{% endfor %}</ol>
       {% else %}<p>No visits yet. Bars appear here after your first visitor.</p>{% endif %}</div>{% endif %}
     {% if owner %}<div class="glass status"><h2>System</h2>{% for name, ok, yes, no in status %}<p class="{% if ok %}ok{% endif %}"><i></i>{{ name }}<b>{% if ok %}{{ yes }}{% else %}{{ no }}{% endif %}</b></p>{% endfor %}
-      <a href="{% url 'admin:telegram' %}">Set up Telegram</a></div>{% endif %}
+      <div class="speed"><div><b>{{ speed.p50 }} ms</b><span>typical answer</span></div><div><b>{{ speed.p95 }} ms</b><span>slowest 5%</span></div></div>{% if awake %}<p>{{ awake }}</p>{% endif %}
+      <a href="{% url 'admin:telegram' %}">Telegram and email settings</a></div>{% endif %}
     {% if may.message %}<div class="glass inbox"><h2>Latest messages</h2>{% for m in latest %}<a href="{% url 'admin:portfolio_message_change' m.pk %}" class="{% if not m.read %}new{% endif %}"><b>{{ m.name }}</b><span>{{ m.body|truncatechars:80 }}</span><small>{{ m.created|timesince }} ago</small></a>{% empty %}<p>No messages yet. New ones from your contact form show here.</p>{% endfor %}</div>{% endif %}
     {% if may.visit %}<div class="glass places"><h2>Visitors by country</h2>{% for c in countries %}<p>{{ c.country }}<b>{{ c.n }}</b></p>{% empty %}<p>No located visits in the last 24 hours.</p>{% endfor %}</div>{% endif %}
   </div>

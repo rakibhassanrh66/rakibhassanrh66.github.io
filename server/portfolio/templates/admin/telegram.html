@@ -11,4 +11,7 @@
 {% else %}
   <section class="glass"><h2>Connect your bot</h2><ol><li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> and send <code>/newbot</code>.</li><li>Choose a name. BotFather gives you a token.</li><li>Paste the token here. It is stored encrypted.</li></ol>
     <form method="post" autocomplete="off">{% csrf_token %}<label for="token">Bot token</label><input id="token" type="password" name="token" required autocomplete="off"><button class="button" name="action" value="connect">Connect</button></form></section>
-{% endif %}</div>{% endblock %}
+{% endif %}
+  <section class="glass"><h2>Email replies</h2><p>When you answer a visitor in Telegram or in the panel, the server can send the email for you. It uses <a href="https://resend.com/api-keys" target="_blank" rel="noreferrer">Resend</a>. Without a key you get a ready Gmail draft instead.</p>
+    <form method="post" autocomplete="off">{% csrf_token %}<label for="mail_key">Resend API key{% if t.mail_key %} (saved, leave empty to keep it){% endif %}</label><input id="mail_key" type="password" name="mail_key" autocomplete="off"><label for="mail_from">Send from</label><input id="mail_from" type="email" name="mail_from" value="{{ t.mail_from }}" placeholder="rakib@srown.com"><button class="button" name="action" value="mail">Save</button></form></section>
+</div>{% endblock %}

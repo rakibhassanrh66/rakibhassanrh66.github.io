@@ -109,6 +109,17 @@ PRIVATE_ROOT = Path(env("PRIVATE_ROOT", str(BASE_DIR / "data" / "private")))
 DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 MAX_ATTACHMENT = 5 * 1024 * 1024
 
+INSTABOX_KEY = env("INSTABOX_KEY", "")
+INSTABOX_MACHINE = env("INSTABOX_MACHINE", "")
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": env("REDIS_URL")} if env("REDIS_URL")
+          else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+LOGGING = {
+    "version": 1, "disable_existing_loggers": False,
+    "formatters": {"json": {"()": "portfolio.logs.JsonFormatter"}},
+    "handlers": {"out": {"class": "logging.StreamHandler", "formatter": "json"}},
+    "root": {"handlers": ["out"], "level": "INFO"},
+    "loggers": {"axes": {"level": "ERROR"}, "django.server": {"level": "ERROR"}},
+}
 TELEGRAM_TOKEN = env("TELEGRAM_TOKEN", "")
 TELEGRAM_CHAT = env("TELEGRAM_CHAT", "")
 VIRUSTOTAL_KEY = env("VIRUSTOTAL_KEY", "")

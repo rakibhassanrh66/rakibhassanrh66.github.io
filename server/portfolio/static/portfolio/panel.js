@@ -10,6 +10,14 @@
     g.style.setProperty('--mx', `${e.clientX - r.left}px`);
     g.style.setProperty('--my', `${e.clientY - r.top}px`);
   }, { passive: true });
+  const heads = [...document.querySelectorAll('#result_list thead th')].map((h) => h.textContent.trim());
+  document.querySelectorAll('#result_list tbody tr').forEach((row, i) => {
+    row.style.setProperty('--i', Math.min(i, 20));
+    [...row.children].forEach((cell, k) => {
+      if (heads[k] && !cell.matches('.action-checkbox, th')) cell.dataset.label = heads[k];
+      if (['-', ''].includes(cell.textContent.trim()) && !cell.querySelector('img, input')) cell.classList.add('blank');
+    });
+  });
   if (calm) return;
 
   document.querySelectorAll('[data-count]').forEach((el) => {
