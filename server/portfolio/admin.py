@@ -6,6 +6,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 
 from . import models as m
+from .net import client_ip
 
 
 @admin.register(m.Profile)
@@ -31,16 +32,22 @@ class DownloadAdmin(EntryAdmin):
     readonly_fields = ("filename", "size", "sha256", "count")
 
 
-@admin.action(description="Block these addresses")
+@admin.action(description="Block these addresses", permissions=["block"])
 def block(modeladmin, request, queryset):
     for ip in set(queryset.values_list("ip", flat=True)):
+        if ip == client_ip(request):
+            messages.warning(request, f"{ip} is your own address, so it was not blocked.")
+            continue
         m.BlockedAddress.objects.get_or_create(ip=ip, defaults={"reason": f"Blocked from {modeladmin.opts.verbose_name}"})
-    messages.success(request, "Addresses blocked.")
+    messages.success(request, "Done.")
 
 
 class RecordAdmin(admin.ModelAdmin):
     actions = [block]
     date_hierarchy = "created"
+
+    def has_block_permission(self, request):
+        return request.user.has_perm("portfolio.add_blockedaddress")
 
     def has_add_permission(self, request):
         return False

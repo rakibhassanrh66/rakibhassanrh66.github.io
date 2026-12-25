@@ -71,16 +71,33 @@ def handle_visit(visit):
         telegram(f"Visit: {visit.path}\n{visit.ip}, {visit.city} {visit.country}", "visits")
 
 
+def handle_download(record):
+    locate(record)
+    record.done = True
+    record.save()
+    telegram(f"Download: {record.item}\n{record.ip}, {record.city} {record.country}{', VPN or proxy' if record.masked else ''}", "downloads")
+
+
+def guarded(handler, row):
+    """One bad record must never stop the others or be tried forever."""
+    try:
+        handler(row)
+    except Exception:
+        log.exception("Could not process %s %s", type(row).__name__, row.pk)
+        failed = {"done": True}
+        if isinstance(row, Message) and row.file:
+            failed |= {"verdict": "suspicious", "report": "The checks failed. Treat this file as unsafe."}
+        type(row).objects.filter(pk=row.pk).update(**failed)
+        telegram(f"A {type(row).__name__.lower()} could not be checked. Look at it in the panel.", "messages")
+
+
 def run_once():
     for msg in Message.objects.filter(done=False).order_by("created")[:20]:
-        handle_message(msg)
+        guarded(handle_message, msg)
     for visit in Visit.objects.filter(done=False).order_by("-probe", "created")[:30]:
-        handle_visit(visit)
+        guarded(handle_visit, visit)
     for record in DownloadRecord.objects.filter(done=False).select_related("item").order_by("created")[:30]:
-        locate(record)
-        record.done = True
-        record.save()
-        telegram(f"Download: {record.item}\n{record.ip}, {record.city} {record.country}{', VPN or proxy' if record.masked else ''}", "downloads")
+        guarded(handle_download, record)
     for model in (Visit, DownloadRecord):
         model.objects.filter(created__lt=timezone.now() - timedelta(days=settings.VISIT_DAYS)).delete()
 

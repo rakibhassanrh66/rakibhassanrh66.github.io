@@ -2,6 +2,7 @@ import io
 import json
 import tempfile
 import zipfile
+import zlib
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -59,6 +60,32 @@ class MessageTests(TestCase):
 
     def test_other_websites_cannot_post(self):
         self.assertEqual(self.client.post("/api/messages", self.form, HTTP_ORIGIN="https://evil.example").status_code, 403)
+
+    def test_hidden_active_content_is_found(self):
+        def docx(rels, name="word/_rels/settings.xml.rels"):
+            f = io.BytesIO()
+            with zipfile.ZipFile(f, "w") as z:
+                z.writestr(name, rels)
+            return f.getvalue()
+
+        packed = b"%PDF-1.7\n1 0 obj<</Type/ObjStm/Filter/FlateDecode>>stream\n" + zlib.compress(b"<</S/JavaScript>>") + b"\nendstream"
+        link = "<Relationships><Relationship TargetMode='External' Target='http://x' Type='http://o/{}'/></Relationships>"
+        locked = bytearray(docx(link.format("hyperlink")))
+        for sign, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # set the encryption bit
+            locked[locked.find(sign) + at] |= 1
+        for name, data, want in [
+            ("a.pdf", b"%PDF-1.7 <</S/J#61vaScript>>", True), ("b.pdf", packed, True), ("c.pdf", b"%PDF-1.7 <</Type/Page/JSon 1>>", False),
+            ("d.docx", docx(link.format("attachedTemplate")), True), ("e.docx", docx(link.format("hyperlink")), False), ("f.docx", bytes(locked), True), ("g.docx", b"PK\x03\x04junk", True),
+        ]:
+            self.assertEqual(bool(scan.active_content(name, data)), want, name)
+
+    def test_one_broken_record_does_not_stop_the_queue(self):
+        self.send("a.txt", b"hi")
+        self.send()
+        with patch.object(scan, "active_content", side_effect=MemoryError):
+            self.work()
+        self.assertEqual(Message.objects.filter(done=False).count(), 0)
+        self.assertEqual(Message.objects.exclude(file="").get().verdict, "suspicious")
 
     def test_bot_trap_and_rate_limit(self):
         self.send(website="spam")
@@ -152,6 +179,32 @@ class SecurityTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         Message.objects.update(verdict="clean")
         self.assertIn("attachment", self.client.get(url)["Content-Disposition"])
+
+    def test_blocking_needs_its_own_permission(self):
+        from django.contrib.auth.models import Permission
+
+        Visit.objects.create(ip="8.8.8.8", path="/")
+        Visit.objects.create(ip="127.0.0.1", path="/")
+        self.user.is_superuser = False
+        self.user.save()
+        self.user.user_permissions.set(Permission.objects.filter(codename__in=["view_visit", "change_visit"]))
+        TOTPDevice.objects.create(user=self.user, name="default", confirmed=True)
+        self.login()
+        act = lambda: self.client.post("/panel/portfolio/visit/", {"action": "block", "_selected_action": [v.pk for v in Visit.objects.all()]})
+        act()
+        self.assertEqual(BlockedAddress.objects.count(), 0)
+        self.user.is_superuser = True
+        self.user.save()
+        act()
+        self.assertEqual([b.ip for b in BlockedAddress.objects.all()], ["8.8.8.8"])
+
+    def test_uploaded_page_cannot_run_on_the_panel_address(self):
+        root = tempfile.mkdtemp()
+        open(f"{root}/x.html", "w").close()
+        with override_settings(MEDIA_ROOT=root):
+            r = self.client.get("/media/x.html")
+        self.assertEqual(r["Content-Disposition"], "attachment")
+        self.assertIn("sandbox", r["Content-Security-Policy"])
 
     def test_dashboard_follows_permissions(self):
         from django.contrib.auth.models import Permission

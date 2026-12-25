@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
+from django.views.static import serve
 
 from . import models as m
 from .net import client_ip
@@ -21,6 +22,15 @@ from .scan import fingerprint, type_problem
 def health(request):
     m.Profile.objects.exists()
     return HttpResponse("ok")
+
+
+def media_file(request, path):
+    """Pictures open in the page. Anything else downloads, and can never run on the panel's address."""
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    if PurePath(path).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        response["Content-Disposition"] = "attachment"
+    return response
 
 
 @login_required

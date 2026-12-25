@@ -6,6 +6,7 @@ from pathlib import PurePath
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
@@ -132,7 +133,7 @@ class Post(Entry):
 
 class Document(Entry):
     label = models.CharField(max_length=60)
-    file = models.FileField(upload_to="documents/", blank=True)
+    file = models.FileField(upload_to="documents/", blank=True, validators=[FileExtensionValidator(["pdf", "docx"])], help_text="PDF or Word.")
     link = models.CharField(max_length=300, blank=True, help_text="Used when no file is uploaded.")
 
     def __str__(self):

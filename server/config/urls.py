@@ -2,7 +2,6 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView
-from django.views.static import serve
 from two_factor.urls import urlpatterns as two_factor_urls
 
 from portfolio import views
@@ -23,6 +22,6 @@ urlpatterns = [
     path("api/messages", views.receive_message),
     path("get/<int:pk>", views.get_file),
     path("api/visit", views.record_visit),
-    re_path(r"^media/(?P<path>.+)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    re_path(r"^media/(?P<path>.+)$", views.media_file),
     path("", RedirectView.as_view(url="/panel/")),
 ]
