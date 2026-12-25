@@ -1,0 +1,3 @@
+{% extends "two_factor/core/login.html" %}
+{% block content %}{{ block.super }}
+{% if wizard.steps.current == 'auth' %}<p class="hint">Use your username or your email address.</p>{% endif %}{% endblock %}

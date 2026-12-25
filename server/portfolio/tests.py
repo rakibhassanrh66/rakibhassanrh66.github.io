@@ -243,6 +243,12 @@ class SecurityTests(TestCase):
         self.assertEqual(self.client.get(f"/panel/portfolio/message/{msg.pk}/file/").status_code, 302)
         self.assertEqual(self.client.get(f"/media/{msg.file.name}").status_code, 404)
 
+    def test_email_works_as_the_login_name(self):
+        for name, ok in (("O@Example.com", True), ("other@example.com", False)):
+            self.client.logout()
+            self.client.post("/account/login/", {"login_view-current_step": "auth", "auth-username": name, "auth-password": "a-long-test-passphrase"})
+            self.assertEqual("_auth_user_id" in self.client.session, ok, name)
+
     def test_lockout_after_five_failures(self):
         bad = {"login_view-current_step": "auth", "auth-username": "owner", "auth-password": "wrong"}
         codes = [self.client.post("/account/login/", bad).status_code for _ in range(6)]
