@@ -9,6 +9,13 @@ import zipfile
 
 PDF_RISKS = {"/JavaScript", "/JS", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/OpenAction", "/AA", "/RichMedia", "/XFA"}
 BUDGET = 10 * 1024 * 1024
+# "12 0 obj", where PDF allows any white space or comments between the parts.
+GAP = rb"(?:[\x00\t\n\x0c\r ]|%[^\r\n]{0,200}[\r\n]){1,20}"
+OBJECT = re.compile(rb"(?<![0-9])([0-9]{1,10})" + GAP + rb"[0-9]{1,5}" + GAP + rb"obj(?![A-Za-z0-9])")
+
+
+def unescape(b):
+    return re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), b)
 
 
 def pdf(data):
@@ -54,15 +61,25 @@ def pdf(data):
         elif isinstance(o, pypdf.generic.NameObject) and str(o) in PDF_RISKS:
             found.add(str(o))
     # Second look at the raw bytes: unlisted objects, and risky names a lenient reader could still pick up.
-    if Notes.seen or {int(n) for n in re.findall(rb"(?<![0-9])([0-9]{1,8}) [0-9]{1,5} obj\b", data)} - listed:
+    # Object streams are compressed, so one that sits outside the index is reported even if its number is known.
+    offsets = {at for table in reader.xref.values() for at in table.values()}
+    irregular = Notes.seen
+    for m in OBJECT.finditer(data):
+        unlisted = int(m[1]) not in listed
+        moved = not any(m.start() + d in offsets for d in range(-4, 5))
+        irregular |= unlisted or (moved and b"ObjStm" in unescape(data[m.end():m.end() + 4096].split(b"stream", 1)[0]))
+    if irregular:
         found.add("irregular structure")
-    names = {"/" + re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), n).decode("latin-1") for n in re.findall(rb"/([A-Za-z#][A-Za-z0-9#]{0,60})", data)}
+    names = {"/" + unescape(n).decode("latin-1") for n in re.findall(rb"/([A-Za-z#][A-Za-z0-9#]{0,60})", data)}
     return sorted(found | (names & {"/JavaScript", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/RichMedia", "/XFA"}))
 
 
 def csv_formulas(data):
     text = data.decode("utf-8-sig", errors="replace")
     number = re.compile(r"[+\-]?[0-9][0-9 .,()%/:\-]*")
+    # Excel lets the first line choose the separator: sep=X
+    if re.match(r"[\s\"'\ufeff\u200b]*sep\s*=", text, re.I):
+        return ["chooses its own separator"]
     for delimiter in ",;\t|":
         for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter):
             for cell in row:

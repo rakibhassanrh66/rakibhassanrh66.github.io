@@ -105,7 +105,8 @@ class MessageTests(TestCase):
         for name, data, want in [
             ("a.pdf", make_pdf(js=True), True), ("b.pdf", packed_pdf(), True), ("c.pdf", make_pdf(), False), ("p.pdf", make_pdf(password="x"), True), ("q.pdf", b"%PDF-1.7 junk", True),
             ("extra.pdf", make_pdf() + b"\n99 0 obj<</S/J#61vaScript>>endobj", True), ("ok.csv", b"name,total,phone\nA,-5,+880 1643-537724\n", False), ("bom.csv", b"\xef\xbb\xbf=1+1", True),
-            ("num.csv", b"a;b\nx;=1+cmd", True), ("quote.csv", b'a,"' + b" " * 40 + b'@SUM(1)"', True), ("ole.docx", docx(link.replace("TargetMode='External'", "").format("oleObject")), True),
+            ("gap.pdf", make_pdf() + b"\n99%x\n0\tobj<</A 1>>endobj", True), ("again.pdf", make_pdf() + b"\n1 0 obj<</Type/Obj#53tm/N 1>>stream\nx\nendstream endobj", True),
+            ("sep.csv", b"\xef\xbb\xbfSEP=~\na~=1+1", True), ("num.csv", b"a;b\nx;=1+cmd", True), ("quote.csv", b'a,"' + b" " * 40 + b'@SUM(1)"', True), ("ole.docx", docx(link.replace("TargetMode='External'", "").format("oleObject")), True),
             ("types.docx", docx("<Types><Override ContentType='application/vnd.ms-word.vbaData+xml'/></Types>", "[Content_Types].xml"), True), ("bad.csv", b"name\n =HYPERLINK(1)", True), ("slow.csv", b"\n" * 4_000_000, False),
             ("d.docx", docx(link.format("attachedTemplate")), True), ("e.docx", docx(link.format("hyperlink")), False), ("f.docx", bytes(locked), True), ("g.docx", b"PK\x03\x04junk", True),
         ]:
