@@ -9,9 +9,9 @@ import zipfile
 
 PDF_RISKS = {"/JavaScript", "/JS", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/OpenAction", "/AA", "/RichMedia", "/XFA"}
 BUDGET = 10 * 1024 * 1024
-# "12 0 obj", where PDF allows any white space or comments between the parts.
-GAP = rb"(?:[\x00\t\n\x0c\r ]|%[^\r\n]{0,200}[\r\n]){1,20}"
-OBJECT = re.compile(rb"(?<![0-9])([0-9]{1,10})" + GAP + rb"[0-9]{1,5}" + GAP + rb"obj(?![A-Za-z0-9])")
+HEADER = re.compile(rb"[\x00\t\n\x0c\r ]{0,8}[0-9]{1,10}[\x00\t\n\x0c\r ]{1,8}[0-9]{1,5}[\x00\t\n\x0c\r ]{1,8}(?=obj)")
+# The keyword that starts an object: after white space, a digit or a comment's end, so "endobj" does not count.
+OBJ = re.compile(rb"(?<=[\x00\t\n\x0c\r 0-9])obj")
 
 
 def unescape(b):
@@ -34,7 +34,6 @@ def pdf(data):
     reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
     if reader.is_encrypted:
         return ["password-protected"]
-    listed = {n for table in reader.xref.values() for n in table} | set(reader.xref_objStm)
     found, visited = set(), set()
     todo = [(n, g) for g, table in reader.xref.items() for n in table if n] + [(n, 0) for n in reader.xref_objStm if n]
     stack = [reader.trailer]
@@ -61,14 +60,10 @@ def pdf(data):
         elif isinstance(o, pypdf.generic.NameObject) and str(o) in PDF_RISKS:
             found.add(str(o))
     # Second look at the raw bytes: unlisted objects, and risky names a lenient reader could still pick up.
-    # Object streams are compressed, so one that sits outside the index is reported even if its number is known.
-    offsets = {at for table in reader.xref.values() for at in table.values()}
-    irregular = Notes.seen
-    for m in OBJECT.finditer(data):
-        unlisted = int(m[1]) not in listed
-        moved = not any(m.start() + d in offsets for d in range(-4, 5))
-        irregular |= unlisted or (moved and b"ObjStm" in unescape(data[m.end():m.end() + 4096].split(b"stream", 1)[0]))
-    if irregular:
+    # Strict rule: each object starts exactly where the index says, and nothing else in the file starts one.
+    # PDFs that were edited and saved in place also break it. They get a warning, which is the safe side.
+    starts = [HEADER.match(data, at) for table in reader.xref.values() for n, at in table.items() if n]
+    if Notes.seen or not all(starts) or {m.start() for m in OBJ.finditer(data)} != {m.end() for m in starts}:
         found.add("irregular structure")
     names = {"/" + unescape(n).decode("latin-1") for n in re.findall(rb"/([A-Za-z#][A-Za-z0-9#]{0,60})", data)}
     return sorted(found | (names & {"/JavaScript", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/RichMedia", "/XFA"}))
