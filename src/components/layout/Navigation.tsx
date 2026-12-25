@@ -24,7 +24,7 @@ export default function Navigation({ isDark, onToggleTheme, active, tone, onTrav
   const index = [
     ...pages.map((p) => ({ kind: 'Section', label: p.label, to: p.id })),
     ...projects.map((p) => ({ kind: 'Project', label: p.title, to: 'projects' })),
-    ...skills.flatMap((s) => s.items.map((label) => ({ kind: 'Skill', label, to: 'skills' }))),
+    ...skills.flatMap((s) => s.items.map((i) => ({ kind: 'Skill', label: i.name, to: 'skills' }))),
     ...downloads.map((d) => ({ kind: 'Download', label: d.title, to: 'updates' })),
     ...posts.map((p) => ({ kind: 'Post', label: p.title, to: 'updates' })),
     ...certificates.map((c) => ({ kind: 'Certificate', label: c.title, to: 'certificates' })),

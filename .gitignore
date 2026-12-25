@@ -30,3 +30,7 @@ server/local.sqlite3
 server/deploy/.env*
 __pycache__/
 server/.venv/
+
+edge/.dev.vars
+edge/.wrangler/
+.wrangler/

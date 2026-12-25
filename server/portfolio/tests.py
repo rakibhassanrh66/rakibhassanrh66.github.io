@@ -295,6 +295,25 @@ class SecurityTests(TestCase):
         BlockedAddress.objects.create(ip="127.0.0.1")
         self.assertEqual(self.client.get("/api/content").status_code, 403)
 
+    @override_settings(EDGE_KEY="k", ALLOWED_HOSTS=["rakib.srown.com"])
+    def test_only_the_worker_can_reach_the_server(self):
+        body = json.dumps({"path": "/"})
+        good = {"HTTP_X_EDGE_KEY": "k", "HTTP_X_EDGE_IP": "9.9.9.9", "HTTP_X_EDGE_HOST": "rakib.srown.com"}
+        send = lambda **h: self.client.post("/api/visit", body, content_type="text/plain", **h).status_code
+        self.assertEqual(send(), 403)
+        self.assertEqual(send(**{**good, "HTTP_X_EDGE_KEY": "wrong"}), 403)
+        self.assertEqual(send(**good), 204)
+        self.assertEqual(Visit.objects.get().ip, "9.9.9.9")
+
+    def test_authenticator_shows_the_site_name(self):
+        from two_factor.views import core
+
+        from .site import name_in_authenticator
+
+        with override_settings(DEBUG=False, SITES=["https://rakib.srown.com"]):
+            name_in_authenticator()
+        self.assertEqual(core.get_current_site(None).name, "rakib.srown.com")
+
     def test_forwarded_header_is_ignored_without_a_proxy(self):
         body = json.dumps({"path": "/", "downlink": 10})
         self.client.post("/api/visit", body, content_type="text/plain", HTTP_X_FORWARDED_FOR="1.2.3.4")

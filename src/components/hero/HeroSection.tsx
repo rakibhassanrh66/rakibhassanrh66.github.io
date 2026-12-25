@@ -63,9 +63,8 @@ export default function HeroSection({ theme, ready, onStage }: Props) {
     gsap.fromTo('.hero-marquee', { x: '8vw' }, { x: '-8vw', ease: 'none', scrollTrigger: scrub });
   }, { scope: root, dependencies: [stage], revertOnUpdate: true });
 
-  const [a, b, c] = profile.tagline.split('. ');
   const words = (
-    <span aria-hidden="true"><b>{a}.</b> <em>{b}.</em> <b>{c}</b>&nbsp;</span>
+    <span aria-hidden="true">{[...profile.tagline.split(/(?<=\.)\s+/), profile.role + '.'].map((t, i) => (i % 2 ? <em key={t}>{t} </em> : <b key={t}>{t} </b>))}&nbsp;</span>
   );
 
   return (

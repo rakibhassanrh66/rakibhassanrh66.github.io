@@ -49,9 +49,14 @@ class SocialLink(Entry):
         return self.name
 
 
+ICONS = [(a, a) for a in ("ports", "rack", "shell", "ocr", "roles", "mail")]
+
+
 class Focus(Entry):
     title = models.CharField(max_length=80)
-    text = models.TextField()
+    icon = models.CharField(max_length=12, default="ports", choices=ICONS)
+    problem = models.TextField(default="", help_text="The problem, in one or two sentences.")
+    text = models.TextField("what I did")
     tools = models.JSONField(default=list, blank=True)
 
     class Meta(Entry.Meta):
@@ -78,7 +83,7 @@ class Stop(Entry):
 class Project(Entry):
     title = models.CharField(max_length=80)
     kind = models.CharField(max_length=24)
-    mark = models.CharField("drawing", max_length=12, choices=[(a, a) for a in ("grid", "network", "gates", "detect", "radar", "cells")])
+    mark = models.CharField("drawing", max_length=12, choices=[(a, a) for a in ("campus", "ocr", "latency", "network", "drive", "gates", "markdown", "roles", "detect", "radar", "cells", "quantum")])
     summary = models.CharField(max_length=200)
     detail = models.TextField()
     stack = models.JSONField(default=list, blank=True)
@@ -90,7 +95,8 @@ class Project(Entry):
 
 class SkillGroup(Entry):
     group = models.CharField(max_length=60)
-    items = models.JSONField(default=list)
+    icon = models.CharField(max_length=12, default="ports", choices=ICONS)
+    items = models.JSONField(default=list, help_text='[{"name": "Skill", "proof": "Where you used it"}]')
 
     def __str__(self):
         return self.group

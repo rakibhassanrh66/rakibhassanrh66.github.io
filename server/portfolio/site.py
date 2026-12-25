@@ -1,5 +1,6 @@
 """The panel: two-factor on every page, menus grouped by task, and the Telegram page."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import path
@@ -7,6 +8,16 @@ from two_factor.admin import AdminSiteOTPRequired
 
 from .alerts import TelegramError, telegram
 from .management.commands.connect_bot import attach
+
+def name_in_authenticator():
+    """Authenticator apps show this name. By default it would be the raw address, such as 127.0.0.1:8000."""
+    from types import SimpleNamespace
+
+    from two_factor.views import core
+
+    site = "Rakib panel (this PC)" if settings.DEBUG else settings.SITES[0].split("//")[-1]
+    core.get_current_site = lambda request: SimpleNamespace(name=site, domain=site)
+
 
 GROUPS = [
     ("Inbox", ["Message", "Visit", "DownloadRecord"]),

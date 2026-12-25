@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useContent, type Project } from '@/data/content';
-import { gsap, lockScroll, useGSAP } from '@/lib/motion';
-import { ProjectMark } from '@/components/ui/Marks';
+import { gsap, lockScroll, ScrollTrigger, useGSAP } from '@/lib/motion';
+import { ProjectMark, WorkIcon } from '@/components/ui/Marks';
 import Btn, { Roll } from '@/components/ui/Btn';
 
 export default function Work() {
@@ -20,6 +20,7 @@ export default function Work() {
       gsap.fromTo('.belt', { x: 0 }, { x: '-10vw', ease: 'none', scrollTrigger: { trigger: '.belt', start: 'top bottom', end: 'bottom top', scrub: true, onUpdate: (s) => { run.timeScale(s.direction); } } });
       run.totalTime(320);
     });
+    gsap.utils.toArray<HTMLElement>('.card').forEach((el) => ScrollTrigger.create({ trigger: el, start: 'top 90%', end: 'bottom 10%', toggleClass: 'in-view' }));
     mm.add('(min-width: 900px) and (prefers-reduced-motion: no-preference)', () => {
       gsap.utils.toArray<HTMLElement>('.card-slot').forEach((el, i) => {
         if (i % 3) gsap.fromTo(el, { y: (i % 3) * 90 }, { y: 0, ease: 'none', scrollTrigger: { trigger: '.cards', start: 'top bottom', end: 'bottom 70%', scrub: true } });
@@ -27,13 +28,13 @@ export default function Work() {
     });
   }, { scope: root, dependencies: [projects, skills], revertOnUpdate: true });
 
-  const names = skills.slice(0, 5).flatMap((s) => s.items.slice(0, 4));
+  const names = skills.slice(0, 5).flatMap((s) => s.items.slice(0, 4).map((i) => i.name));
   return (
     <div ref={root}>
       <section id="projects" className="projects" data-nav="dark">
         <header className="section-head">
-          <h2><span data-reveal="oval">Selected</span><span className="serif accent" data-reveal="oval">field work</span></h2>
-          <p data-reveal="bar">Platforms, APIs, computer vision and a security lab. Open a card for the details.</p>
+          <h2><span data-reveal="oval">Things</span><span className="serif accent" data-reveal="oval">I have built</span></h2>
+          <p data-reveal="bar">Some are finished products and some are experiments. Open a card to see what it does and how it is built.</p>
         </header>
         <div className="cards">
           {projects.map((p) => (
@@ -46,6 +47,7 @@ export default function Work() {
                 <span className="card-name">{p.title.replace(/ \(.*/, '').split(' ').map((w) => <Roll key={w} text={w} />)}</span>
                 <span className="card-kind">{p.kind}</span>
               </button>
+              <p className="card-note">{p.summary}</p>
             </div>
           ))}
         </div>
@@ -54,16 +56,16 @@ export default function Work() {
 
       <section id="skills" className="skills" data-nav="light">
         <header className="section-head">
-          <h2><span data-reveal="oval">The full</span><span className="serif" data-reveal="oval">toolkit</span></h2>
+          <h2><span data-reveal="oval">Skills, and</span><span className="serif" data-reveal="oval">where I used them</span></h2>
         </header>
         <div className="skill-grid">
-          {skills.map(({ group, items }) => (
-            <div className="skill-group" key={group}><h3>{group}</h3><ul>{items.map((s) => <li key={s}>{s}</li>)}</ul></div>
+          {skills.map(({ group, icon, items }) => (
+            <div className="skill-group" key={group}><h3><WorkIcon id={icon} />{group}</h3><ul>{items.map((s) => <li key={s.name}><strong>{s.name}</strong><span>{s.proof}</span></li>)}</ul></div>
           ))}
         </div>
         <div className="belt" aria-hidden="true"><div>{[...names, ...names].map((n, i) => <span key={i}>{n}</span>)}</div></div>
         <div className="certs">
-          <h3 className="serif" data-reveal="bar">Recognition and community</h3>
+          <h3 className="serif" data-reveal="bar">Classes, prizes and volunteering</h3>
           <ul>{awards.map((a) => <li key={a.title}><strong>{a.title}</strong><span>{a.year}</span><p>{a.text}</p></li>)}</ul>
         </div>
       </section>

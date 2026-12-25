@@ -13,6 +13,8 @@ SECRET_KEY = "local-development-only" if DEBUG else os.environ["SECRET_KEY"]
 API_HOST = env("API_HOST", "localhost")
 # One or more website addresses, separated by commas. The first is the main one.
 SITES = [u.strip().rstrip("/") for u in env("SITE_URL", "http://localhost:5199").split(",")]
+# Shared with the Cloudflare Worker. When set, only requests that came through it are answered.
+EDGE_KEY = env("EDGE_KEY", "")
 API_URL = env("API_URL", "http://localhost:8000").rstrip("/")
 ALLOWED_HOSTS = [API_HOST, "localhost", "127.0.0.1"]
 CSRF_TRUSTED_ORIGINS = [API_URL]
@@ -36,6 +38,7 @@ INSTALLED_APPS = [
     "axes",
 ]
 MIDDLEWARE = [
+    "portfolio.middleware.Edge",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "portfolio.middleware.ProbeGuard",

@@ -15,7 +15,9 @@ DISPOSABLE = {
 
 def client_ip(request):
     ip = request.META.get("REMOTE_ADDR", "")
-    if settings.BEHIND_PROXY:
+    if getattr(request, "edge_ip", ""):  # checked by the Edge middleware
+        ip = request.edge_ip
+    elif settings.BEHIND_PROXY:
         ip = request.META.get("HTTP_X_FORWARDED_FOR", ip).split(",")[-1].strip()
     try:
         return str(ipaddress.ip_address(ip))

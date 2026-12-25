@@ -13,7 +13,7 @@ export default function Certificates() {
     <section id="certificates" className="certificates" data-nav="light">
       <header className="section-head">
         <h2><span data-reveal="oval">Training and</span><span className="serif" data-reveal="oval">certificates</span></h2>
-        <p data-reveal="bar">National, government and vendor training in network and system security.</p>
+        <p data-reveal="bar">Courses I finished and exams I passed. Open one to see who issued it.</p>
       </header>
       <ul className="cert-grid">{certificates.map((c) => (
         <li key={c.title}>

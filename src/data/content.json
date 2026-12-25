@@ -6,11 +6,11 @@
   "email": "rakibhassan.rh66@gmail.com",
   "phone": "+880 1643537724",
   "address": "Mirpur 10, Dhaka, Bangladesh",
-  "tagline": "Watching systems. Hardening infrastructure. Automating the rest.",
-  "statement": "I *secure* servers, networks and data, and build the *systems* that keep them running.",
-  "summary": "Computer Science graduate working as a Cyber Security Intern in the Systems Unit at Grameen Communications. I work across Linux and Windows Server administration, virtualisation, SIEM monitoring, network labs, data centre planning, Microsoft 365, AI OCR and full-stack software. I solve problems step by step, document the work and verify the result.",
-  "defend": "Port and exposure review, SIEM monitoring, access control and Linux hardening.",
-  "build": "Secure platforms, admin panels, automation and OCR pipelines."
+  "tagline": "Find the open door. Close it.",
+  "statement": "I look after *servers and networks*, and I write the *software* that runs on them.",
+  "summary": "I finished my Computer Science degree in 2026 and work as a Cyber Security Intern in the Systems Unit at Grameen Communications. On a normal day I am on a Linux server, reading logs or building a network lab. In my own time I write software. My final-year project, AFOS, has 70 screens and about 66,000 lines of Dart, and I built it alone.",
+  "defend": "I check open ports, read the logs and lock servers down.",
+  "build": "I build the apps, APIs and admin panels people log in to."
  },
  "social": [
   {
@@ -28,26 +28,32 @@
  ],
  "focus": [
   {
-   "title": "Security monitoring",
-   "text": "Review open ports and exposed services, then follow the evidence through SIEM dashboards and alert rules.",
+   "title": "Open ports and SIEM",
+   "icon": "ports",
+   "problem": "A port scan gives you a list. It does not say which open port is a mistake.",
+   "text": "I find out what each port belongs to and write down why it is open. Then I check the story against the logs in Splunk and OpenSearch.",
    "tools": [
+    "Nmap",
     "Splunk",
-    "OpenSearch",
-    "Nmap"
+    "OpenSearch"
    ]
   },
   {
-   "title": "Data centre",
-   "text": "Racks, cabling, device setup and network fabric planning for a modern, segmented data centre.",
+   "title": "A new data centre",
+   "icon": "rack",
+   "problem": "One wrong cable or network setting can take days to find once everything is running.",
+   "text": "I work on racks and device setup by hand, and I build the routing and firewall rules in a lab.",
    "tools": [
-    "EVPN/VXLAN",
     "GNS3",
-    "EVE-NG"
+    "EVE-NG",
+    "EVPN/VXLAN"
    ]
   },
   {
-   "title": "Linux and private cloud",
-   "text": "Red Hat family servers, virtual machines and private cloud platforms, locked down to least privilege.",
+   "title": "Linux servers",
+   "icon": "shell",
+   "problem": "If a normal user can change the recovery password, one stolen account can lock everybody out.",
+   "text": "I set SSH limits, restricted shells and remote logging, and I keep recovery accounts apart from daily ones. The servers run RHEL, Rocky Linux and Ubuntu, with OpenStack and OpenShift for the private cloud.",
    "tools": [
     "RHEL",
     "KVM",
@@ -56,17 +62,21 @@
    ]
   },
   {
-   "title": "AI and OCR",
-   "text": "Test and tune OCR models that read data books and fill structured forms without manual typing.",
+   "title": "OCR for data books",
+   "icon": "ocr",
+   "problem": "Someone reads a data book and types every value into a form.",
+   "text": "I test and tune OCR models that read the page and fill the form, so a person only has to check it.",
    "tools": [
     "Python",
     "OpenCV",
-    "OCR"
+    "OCR models"
    ]
   },
   {
-   "title": "Internal platforms",
-   "text": "Hiring management, IT administration and internal tools with role-based access.",
+   "title": "Hiring and IT admin systems",
+   "icon": "roles",
+   "problem": "HR staff and IT admins use one system but should not see the same data.",
+   "text": "I work on the hiring management system and the IT admin panel. Each role gets its own access, checked on the server.",
    "tools": [
     "Django",
     "FastAPI",
@@ -74,10 +84,12 @@
    ]
   },
   {
-   "title": "Microsoft 365",
-   "text": "User, mail and device administration, joined to automated email workflows with human approval.",
+   "title": "Email that sorts itself",
+   "icon": "mail",
+   "problem": "A shared inbox fills up and replies wait until somebody has time to sort it.",
+   "text": "I built workflows that sort incoming mail and draft an answer. Nothing is forwarded until a person approves it.",
    "tools": [
-    "Admin centre",
+    "Microsoft 365",
     "n8n",
     "Supabase"
    ]
@@ -106,20 +118,14 @@
   {
    "when": "2022 - 2026",
    "title": "Daffodil International University",
-   "note": "BSc in Computer Science and Engineering. Capstone: AFOS, a university services platform with 30 feature modules, built alone.",
+   "note": "BSc in Computer Science and Engineering. I defended my final project, AFOS, in September 2026.",
    "art": "jacket"
   },
   {
    "when": "Contract",
    "title": "IT and Network Support, ASHA NGO",
-   "note": "Configured DHCP and supported survey systems on field devices in rural locations.",
+   "note": "Set up DHCP and kept survey systems working on field devices in rural areas.",
    "art": "grid"
-  },
-  {
-   "when": "Aviation",
-   "title": "Executive Airport Officer, US-Bangla Airlines",
-   "note": "Passenger operations in a regulated environment with strict procedures.",
-   "art": ""
   },
   {
    "when": "",
@@ -131,22 +137,22 @@
   {
    "when": "November 2026 - now",
    "title": "Cyber Security Intern, Grameen Communications",
-   "note": "Systems Unit: SIEM monitoring, Linux and KVM, data centre planning, Microsoft 365 and AI OCR testing.",
+   "note": "Systems Unit. SIEM, Linux servers, the new data centre, Microsoft 365 and OCR.",
    "art": "mask"
   }
  ],
  "projects": [
   {
    "id": "afos",
-   "mark": "grid",
+   "mark": "campus",
    "title": "AFOS",
-   "kind": "Platform",
-   "summary": "University services platform for Android and web, designed, built and shipped alone.",
-   "detail": "All Facilities One System covers chat, bus tracking, exam seating, hall operations, SOS dispatch and a digital student ID. It has 30 feature modules, 70 screens, 80 PostgreSQL tables and about 250 row-level security policies. The digital ID is a rotating signed QR code checked against the database.",
+   "kind": "Mobile and web",
+   "summary": "One app for a whole university, built alone.",
+   "detail": "Students use AFOS for chat, bus tracking, exam seats, hall requests, an SOS button and a digital student ID. The ID is a signed QR code that keeps changing, so a screenshot is no use. There are 30 modules, 70 screens and 80 database tables, and about 250 row-level rules decide who can read what. I shipped 48 releases.",
    "stack": [
     "Flutter",
     "Supabase",
-    "PostgreSQL RLS",
+    "PostgreSQL",
     "GitHub Actions"
    ],
    "links": [
@@ -161,12 +167,41 @@
    ]
   },
   {
+   "id": "excerptum",
+   "mark": "ocr",
+   "title": "Excerptum",
+   "kind": "AI and OCR",
+   "summary": "Reads Bangladesh NID cards into a spreadsheet, offline.",
+   "detail": "Point a camera or scanner at an NID card and Excerptum reads it, arranges the data in a Bangla spreadsheet and checks the card for things that do not match. It never calls a card genuine or fake, because it is not an official check. Everything runs on the device and the history is encrypted.",
+   "stack": [
+    "Flutter",
+    "OCR",
+    "AES-GCM",
+    "Android, Windows, Linux"
+   ],
+   "links": []
+  },
+  {
+   "id": "nettune",
+   "mark": "latency",
+   "title": "NetTune",
+   "kind": "Networking",
+   "summary": "Audits a Windows PC's network and fixes only what helps.",
+   "detail": "NetTune measures latency, packet loss, speed under load, DNS and MTU, and looks for exposure such as SMB1, open RDP or a disabled firewall. It backs up the current settings, applies only the fixes the test supports, and can roll them back. It never touches the router.",
+   "stack": [
+    "PowerShell",
+    "DNS over HTTPS",
+    "TCP/IP"
+   ],
+   "links": []
+  },
+  {
    "id": "srown",
    "mark": "network",
    "title": "SROWN Commerce",
-   "kind": "Platform",
-   "summary": "Storefront, admin panel and self-hosted backend on one hardened server.",
-   "detail": "A full-stack commerce platform with least-privilege services, two-factor admin login, signed container images, credential rotation and health monitoring. Unit and end-to-end tests run in GitHub Actions. Walkthrough available on request.",
+   "kind": "Web platform",
+   "summary": "A shop, its admin panel and its server.",
+   "detail": "I built the storefront, the admin panel and the backend, and I run them on one cloud server. Admins log in with a second factor, container images are signed and credentials are rotated. Staging and production are separate, and tests run before every release.",
    "stack": [
     "Next.js",
     "Docker Compose",
@@ -176,12 +211,27 @@
    "links": []
   },
   {
+   "id": "srowndrive",
+   "mark": "drive",
+   "title": "SROWNDrive",
+   "kind": "Cloud storage",
+   "summary": "Personal cloud storage that uses Telegram as the disk.",
+   "detail": "Files go from a Flutter app to a TypeScript server, which stores them through Telegram's API. Supabase and Oracle Cloud hold the rest. GitHub Actions tests the server and builds the apps.",
+   "stack": [
+    "Flutter",
+    "TypeScript",
+    "Oracle Cloud",
+    "Telegram API"
+   ],
+   "links": []
+  },
+  {
    "id": "airport",
    "mark": "gates",
    "title": "Airport Entrance System",
    "kind": "Backend",
-   "summary": "A 2023 desktop system, rebuilt in 2026 as a containerised API.",
-   "detail": "58 endpoints and 29 tables cover flights, seats, gates, baggage, immigration and crew. PostgreSQL itself blocks double booking of seats, gates and crew. 152 automated tests run against a real database.",
+   "summary": "A 2023 student project I came back to and rebuilt.",
+   "detail": "The first version was a Java desktop app. In 2026 I rebuilt it as an API with 58 endpoints and 29 tables. PostgreSQL itself refuses to sell one seat twice or give two flights the same gate, even when requests arrive together. 152 tests run against a real database.",
    "stack": [
     "FastAPI",
     "PostgreSQL 16",
@@ -196,22 +246,60 @@
    ]
   },
   {
+   "id": "markitdown",
+   "mark": "markdown",
+   "title": "MarkItDown for Flutter",
+   "kind": "Desktop and mobile",
+   "summary": "Turns documents into Markdown without uploading them.",
+   "detail": "Microsoft's MarkItDown is a Python command-line tool. I rewrote the conversion in Dart so anyone can drop in a file and copy the result, on Windows, Android or the web. Nothing leaves the device.",
+   "stack": [
+    "Flutter",
+    "Dart",
+    "Offline"
+   ],
+   "links": [
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/markitdown-flutter"
+    }
+   ]
+  },
+  {
+   "id": "assignments",
+   "mark": "roles",
+   "title": "Assignment System",
+   "kind": "Web platform",
+   "summary": "Teachers set work, students hand it in, admins run the rest.",
+   "detail": "A system for schools and colleges. A student sees only the courses they are enrolled in, and the server checks that on every request. One command starts the whole thing.",
+   "stack": [
+    "C#",
+    ".NET",
+    "Role-based access"
+   ],
+   "links": [
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/assignment-submission-management-system"
+    }
+   ]
+  },
+  {
    "id": "alpr",
    "mark": "detect",
-   "title": "Bangladesh ALPR",
+   "title": "Vehicle and plate detection",
    "kind": "AI",
-   "summary": "Plate detection and segmentation for Bangladeshi vehicles.",
-   "detail": "Dataset preparation, exploratory analysis, preprocessing, plate detection and segmentation for Bangladeshi number plates.",
+   "summary": "Finds vehicles in traffic video and reads out plate regions.",
+   "detail": "One part detects vehicles in traffic video with YOLOv8. Another prepares a dataset of Bangladeshi number plates, then finds and segments the plate.",
    "stack": [
     "Python",
-    "OpenCV",
     "YOLOv8",
+    "OpenCV",
     "DeepLabV3"
    ],
    "links": [
     {
      "label": "Source",
-     "url": "https://github.com/rakibhassanrh66/Vehicle-Detector-AI"
+     "url": "https://github.com/rakibhassanrh66/Vehicle-Detector-AI-"
     }
    ]
   },
@@ -220,12 +308,12 @@
    "mark": "radar",
    "title": "AccessX Lab",
    "kind": "Security",
-   "summary": "Isolated lab for studying client-server traffic and reconnaissance.",
-   "detail": "A controlled lab for request handling, network reconnaissance, logging and process control. It runs only in authorised test environments.",
+   "summary": "A closed lab for learning how attacks look on the wire.",
+   "detail": "A PHP web panel around existing device-analysis and reconnaissance tools, made for my web engineering course. I used it to study requests, logging and process control on my own test machines.",
    "stack": [
     "Linux",
-    "Python",
     "PHP",
+    "Python",
     "Shell"
    ],
    "links": []
@@ -233,79 +321,197 @@
   {
    "id": "deforestation",
    "mark": "cells",
-   "title": "Deforestation Analysis",
+   "title": "25 years of forest",
    "kind": "Data",
-   "summary": "25 years of forest change in Bangladesh, seen from satellites.",
-   "detail": "Landsat imagery processed with Google Earth Engine to track forest change over 25 years, with outputs ready for dashboards and reports.",
+   "summary": "Forest loss in Bangladesh, measured from satellites.",
+   "detail": "I used Landsat images from 2000 to 2025 and a vegetation index called NDVI to see where the forest shrank.",
    "stack": [
     "Python",
     "Google Earth Engine",
     "Landsat"
    ],
-   "links": []
+   "links": [
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/Deforestation-Analysis-in-Bangladesh-Using-Satellite-Imagery-2000-2025-with-NDVI-and-Landsat-Data"
+    }
+   ]
+  },
+  {
+   "id": "quantum",
+   "mark": "quantum",
+   "title": "Quantum practice",
+   "kind": "Research",
+   "summary": "Small quantum circuits, written to understand them.",
+   "detail": "Notebooks on gates, superposition and entanglement, with teleportation, Deutsch-Jozsa and Grover's search in Qiskit.",
+   "stack": [
+    "Qiskit",
+    "Python",
+    "Jupyter"
+   ],
+   "links": [
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/Quantum-Computing-Practices"
+    }
+   ]
   }
  ],
  "skills": [
   {
    "group": "Security",
+   "icon": "ports",
    "items": [
-    "SIEM: Splunk, OpenSearch",
-    "Access control and RBAC",
-    "Vulnerability assessment",
-    "Zero Trust segmentation",
-    "SSH and shell hardening",
-    "PostgreSQL row-level security"
-   ]
-  },
-  {
-   "group": "Systems",
-   "items": [
-    "RHEL, Rocky Linux, Ubuntu",
-    "Windows Server",
-    "KVM virtualisation",
-    "Docker and Compose",
-    "Microsoft 365 admin",
-    "Bash scripting"
+    {
+     "name": "SIEM: Splunk, OpenSearch",
+     "proof": "Log searches, dashboards and alert rules at Grameen Communications"
+    },
+    {
+     "name": "Access control and RBAC",
+     "proof": "Runs in AFOS, the airport API and the assignment system"
+    },
+    {
+     "name": "Vulnerability assessment",
+     "proof": "A unit of my NSDA Level 4 certificate, and the exposure checks in NetTune"
+    },
+    {
+     "name": "Zero Trust segmentation",
+     "proof": "Default-deny zones in a data centre design"
+    },
+    {
+     "name": "SSH and shell hardening",
+     "proof": "Restricted shells and separate recovery accounts on company servers"
+    },
+    {
+     "name": "PostgreSQL row-level security",
+     "proof": "About 250 rules on 80 tables in AFOS"
+    }
    ]
   },
   {
    "group": "Network and cloud",
+   "icon": "rack",
    "items": [
-    "GNS3 and EVE-NG",
-    "EVPN/VXLAN planning",
-    "OpenStack and OpenShift",
-    "Cloudflare and OCI",
-    "Kubernetes concepts",
-    "Troubleshooting"
+    {
+     "name": "GNS3 and EVE-NG",
+     "proof": "Routing and firewall labs"
+    },
+    {
+     "name": "EVPN/VXLAN",
+     "proof": "Simulated with Containerlab and FRRouting"
+    },
+    {
+     "name": "OpenStack and OpenShift",
+     "proof": "Configuration work on the private cloud"
+    },
+    {
+     "name": "Cloudflare and Oracle Cloud",
+     "proof": "Behind srown.com and SROWNDrive"
+    },
+    {
+     "name": "Kubernetes",
+     "proof": "Tested Knative and KEDA for serverless jobs"
+    },
+    {
+     "name": "Network troubleshooting",
+     "proof": "I wrote NetTune to do it for me"
+    }
+   ]
+  },
+  {
+   "group": "Systems",
+   "icon": "shell",
+   "items": [
+    {
+     "name": "RHEL, Rocky Linux, Ubuntu",
+     "proof": "Servers I administer, with KVM machines on top"
+    },
+    {
+     "name": "Windows Server and Microsoft 365",
+     "proof": "Server operations, users and mail"
+    },
+    {
+     "name": "Docker and Compose",
+     "proof": "Staging and production for SROWN, and the server behind this site"
+    },
+    {
+     "name": "Bash and PowerShell",
+     "proof": "Shell policies on servers, NetTune on Windows"
+    }
    ]
   },
   {
    "group": "Software",
+   "icon": "roles",
    "items": [
-    "Python, FastAPI, Django",
-    "TypeScript, Next.js, React",
-    "Flutter and Dart",
-    "PostgreSQL, MySQL, Supabase",
-    "REST APIs and NATS",
-    "pytest, Vitest, Playwright"
+    {
+     "name": "Python: FastAPI, Django",
+     "proof": "The airport API and this site's admin panel"
+    },
+    {
+     "name": "TypeScript: Next.js, React",
+     "proof": "The SROWN shop and the page you are reading"
+    },
+    {
+     "name": "Flutter and Dart",
+     "proof": "AFOS, about 66,000 lines, and MarkItDown"
+    },
+    {
+     "name": "C# and .NET",
+     "proof": "The assignment system"
+    },
+    {
+     "name": "PostgreSQL, MySQL, Supabase",
+     "proof": "212 migrations in AFOS alone"
+    },
+    {
+     "name": "Automated tests",
+     "proof": "152 on the airport API, run on a real database"
+    }
    ]
   },
   {
    "group": "AI and automation",
+   "icon": "ocr",
    "items": [
-    "AI OCR testing",
-    "YOLOv8 and OpenCV",
-    "n8n workflows",
-    "GitHub Actions CI/CD",
-    "Google Earth Engine"
+    {
+     "name": "OCR",
+     "proof": "Excerptum reads NID cards on the device"
+    },
+    {
+     "name": "YOLOv8 and OpenCV",
+     "proof": "Vehicles in traffic video, Bangladeshi plates"
+    },
+    {
+     "name": "n8n workflows",
+     "proof": "Mail sorting with a person approving each step"
+    },
+    {
+     "name": "GitHub Actions",
+     "proof": "Signed Android builds and tests for AFOS"
+    },
+    {
+     "name": "Google Earth Engine",
+     "proof": "25 years of Landsat images"
+    }
    ]
   },
   {
    "group": "Spoken",
+   "icon": "mail",
    "items": [
-    "Bangla, native",
-    "English, native",
-    "Russian, basic"
+    {
+     "name": "Bangla",
+     "proof": "Native"
+    },
+    {
+     "name": "English",
+     "proof": "Native"
+    },
+    {
+     "name": "Russian",
+     "proof": "Basic, still learning"
+    }
    ]
   }
  ],
@@ -370,33 +576,28 @@
  "awards": [
   {
    "year": "2026",
-   "title": "Build with Codex Workshop and Competition",
-   "text": "Selected participant. GeeksforGeeks and OpenAI."
-  },
-  {
-   "year": "2026",
-   "title": "Open Doors Russian Scholarship",
-   "text": "Stage 2 qualifier, Computer and Data Science track."
+   "title": "Build with Codex",
+   "text": "A two-month class by GeeksforGeeks and OpenAI on building software with Codex."
   },
   {
    "year": "2025",
    "title": "SPARK Startup Competition",
-   "text": "2nd place with Team Farmex."
+   "text": "2nd place with Team Farmex. I worked on the idea and the final pitch."
   },
   {
    "year": "2023 - now",
    "title": "Parrot Security OS",
-   "text": "Community contributor for the Asia region."
+   "text": "I answer questions and test releases for the Asia community."
   },
   {
    "year": "2023, 2024",
    "title": "Dhaka Marathon",
-   "text": "Team leader, volunteer operations."
+   "text": "Led a volunteer team in both years."
   },
   {
    "year": "2017",
    "title": "i-Gen Internet Junior",
-   "text": "Regional achiever, Sylhet. Grameenphone."
+   "text": "Regional winner for Sylhet in Grameenphone's internet contest."
   }
  ],
  "posts": [],

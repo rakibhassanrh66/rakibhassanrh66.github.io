@@ -56,10 +56,10 @@ def content(request):
     response = JsonResponse({
         "profile": profile,
         "social": rows(m.SocialLink, "name", "url"),
-        "focus": rows(m.Focus, "title", "text", "tools"),
+        "focus": rows(m.Focus, "title", "icon", "problem", "text", "tools"),
         "journey": rows(m.Stop, "when", "title", "note", "quote", "art"),
         "projects": [{"id": f"p{p.id}", "mark": p.mark, "title": p.title, "kind": p.kind, "summary": p.summary, "detail": p.detail, "stack": p.stack, "links": p.links} for p in shown(m.Project)],
-        "skills": rows(m.SkillGroup, "group", "items"),
+        "skills": rows(m.SkillGroup, "group", "icon", "items"),
         "certificates": [{"title": c.title, "issuer": c.issuer, "date": c.date, "text": c.text, "url": c.url, "image": media(c.image)} for c in shown(m.Certificate)],
         "awards": rows(m.Award, "year", "title", "text"),
         "posts": [{"title": p.title, "date": f"{p.date:%d %B %Y}", "body": p.body, "image": media(p.image), "url": p.url} for p in shown(m.Post)],

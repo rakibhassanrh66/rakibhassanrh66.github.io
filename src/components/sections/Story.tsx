@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useContent } from '@/data/content';
 import { gsap, useGSAP } from '@/lib/motion';
-import { Contours, Signature } from '@/components/ui/Marks';
+import { Contours, Signature, WorkIcon } from '@/components/ui/Marks';
 import Btn from '@/components/ui/Btn';
 
 export default function Story() {
@@ -48,7 +48,7 @@ export default function Story() {
           <img src="/images/jacket.webp" alt="Rakib Hassan in a beige jacket inside a modern building" loading="lazy" />
         </header>
         <ul>{focus.map((f) => (
-          <li key={f.title}><h3>{f.title}</h3><p>{f.text}</p><p className="tools">{f.tools.join(', ')}</p></li>
+          <li key={f.title}><WorkIcon id={f.icon} /><h3>{f.title}</h3><p className="problem">{f.problem}</p><p>{f.text}</p><p className="tools">{f.tools.join(', ')}</p></li>
         ))}</ul>
       </section>
 
