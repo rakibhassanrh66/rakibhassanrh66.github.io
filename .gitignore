@@ -34,3 +34,6 @@ server/.venv/
 edge/.dev.vars
 edge/.wrangler/
 .wrangler/
+
+edge/node_modules/
+.cloudflare/
