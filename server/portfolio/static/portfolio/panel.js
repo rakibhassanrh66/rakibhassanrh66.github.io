@@ -24,7 +24,7 @@
     const open = (n) => { parts.forEach((p, i) => { p.hidden = i !== n; bar.children[i].setAttribute('aria-selected', i === n); }); sessionStorage.setItem(key, n); bar.children[n].scrollIntoView({ block: 'nearest', inline: 'center' }); };
     parts.forEach((p, i) => {
       const name = p.querySelector('h2')?.textContent.trim() || 'Summary';
-      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name[0].toUpperCase() + name.slice(1).toLowerCase().replace(/^(.)v /, '$1V ') });
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name[0].toUpperCase() + name.slice(1) });
       b.setAttribute('role', 'tab');
       if (p.querySelector('.errors, .errorlist')) b.classList.add('wrong');
       b.addEventListener('click', () => open(i));
@@ -46,6 +46,18 @@
     title.addEventListener('keydown', (e) => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); flip(e); } });
   });
   document.querySelectorAll('.inline-group .tabular').forEach((t) => { const names = [...t.querySelectorAll('thead th')].map((h) => h.textContent.trim()); t.querySelectorAll('tbody tr').forEach((r) => [...r.children].filter((c) => !c.matches('.original')).forEach((c, i) => { c.dataset.name = names[i] ?? ''; })); });
+  // Plain words and icons in lists become small status chips.
+  document.querySelectorAll('#result_list td img[alt]').forEach((i) => {
+    const yes = i.alt === 'True', bad = i.closest('.field-masked, .field-probe');
+    i.replaceWith(Object.assign(document.createElement('span'), { className: 'chip', textContent: yes ? 'Yes' : 'No' }));
+    const chip = document.querySelector('#result_list td .chip:not([data-state])');
+    if (chip) chip.dataset.state = yes ? (bad ? 'suspicious' : 'ok') : 'none';
+  });
+  document.querySelectorAll('#result_list :is(.field-verdict, .field-email_check)').forEach((c) => {
+    const t = c.textContent.trim();
+    if (t && t !== '-') { const chip = Object.assign(document.createElement('span'), { className: 'chip', textContent: t }); chip.dataset.state = t; c.replaceChildren(chip); }
+  });
+  document.querySelectorAll('#result_list .field-read .chip').forEach((c) => { if (c.textContent === 'No') c.closest('tr').classList.add('unread'); });
   const papers = document.querySelector('.papers');
   if (papers) {
     papers.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {

@@ -161,24 +161,14 @@ class MessageForm(forms.ModelForm):
         fields = ("read",)
 
 
-class ReplyInline(admin.TabularInline):
-    model = m.Reply
-    extra = 0
-    can_delete = False
-    readonly_fields = ("body", "via", "problem", "created")
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-
 @admin.register(m.Message)
 class MessageAdmin(RecordAdmin):
-    list_display = ("name", "email", "email_check", "country", "masked", "attachment", "verdict", "created", "read")
+    list_display = ("name", "email", "email_check", "country", "attachment", "verdict", "created", "read")
     list_filter = ("read", "verdict", "masked")
     search_fields = ("name", "email", "body", "ip")
     exclude = ("file",)
     form = MessageForm
-    inlines = [ReplyInline]
+    fieldsets = [(None, {"fields": ["answer", "read"]}), ("Technical details", {"classes": ["collapse"], "fields": ["agent", "sha256", "created"]})]
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)

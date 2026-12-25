@@ -1,0 +1,13 @@
+{% extends "admin/change_form.html" %}{% load panel %}
+{% block content_title %}<h1>{{ original.name }}</h1>{% endblock %}
+{% block form_top %}<section class="talk">
+  <div class="glass who"><span class="face">{{ original.name|first|upper }}</span><h2>{{ original.name }}</h2><a href="mailto:{{ original.email }}">{{ original.email }}</a>
+    <dl><div><dt>Mail address</dt><dd><span class="chip" data-state="{{ original.email_check }}">{{ original.email_check|default:"not checked yet" }}</span></dd></div>
+      <div><dt>Place</dt><dd>{{ original.city|default:"" }}{% if original.city and original.country %}, {% endif %}{{ original.country|default:"unknown" }}</dd></div>
+      <div><dt>Network</dt><dd>{{ original.provider|default:"unknown" }}</dd></div><div><dt>Address</dt><dd><code>{{ original.ip }}</code></dd></div>
+      <div><dt>VPN or proxy</dt><dd><span class="chip" data-state="{% if original.masked %}suspicious{% else %}ok{% endif %}">{% if original.masked %}Yes{% else %}No{% endif %}</span></dd></div></dl></div>
+  <div class="thread"><article class="bubble"><p>{{ original.body }}</p><small>{{ original.created|date:"j F Y, H:i" }}</small></article>
+    {% if original.filename %}<div class="glass paper">{% icon "Document" %}<div><b>{{ original.filename }}</b><small>{{ original.report }}</small></div><span class="chip" data-state="{{ original.verdict }}">{{ original.verdict }}</span>{% if original.verdict == "clean" or original.verdict == "unverified" or original.verdict == "suspicious" %}<a class="button quiet" href="{% url 'admin:message_file' original.pk %}">Download</a>{% endif %}</div>{% endif %}
+    {% if original.summary %}<p class="hint">Summary by the local AI: {{ original.summary }}</p>{% endif %}
+    {% for r in original.replies.all %}<article class="bubble mine{% if r.problem %} failed{% endif %}"><p>{{ r.body }}</p><small>{{ r.created|date:"j F Y, H:i" }}, from {{ r.via }}{% if r.problem %}. Not sent: {{ r.problem }}{% endif %}</small></article>{% endfor %}</div>
+</section>{% endblock %}
