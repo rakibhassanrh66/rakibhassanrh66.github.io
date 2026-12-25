@@ -18,6 +18,8 @@ export default defineConfig({
 				"/static/*",
 				"/media/*",
 				"/get/*",
+				"/Rakib_Hassan_CV.pdf",
+				"/Rakib_Hassan_Resume.pdf",
 			],
 		},
 		domains: [

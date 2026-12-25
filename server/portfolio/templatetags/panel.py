@@ -9,11 +9,12 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from portfolio.logs import speed
-from portfolio.models import DownloadRecord, Heartbeat, Message, Telegram, Visit
+from portfolio.models import DownloadRecord, Heartbeat, Message, Profile, Telegram, Visit
 
 register = template.Library()
 
 ICONS = {
+    "CVBook": "M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7 M9 8h3",
     "Message": "M4 5h16v11H9l-5 4z M8 9h8 M8 12h5", "Visit": "M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z",
     "DownloadRecord": "M4 5v14h16 M8 15l3-4 3 2 5-7", "Post": "M5 4h10l4 4v12H5z M9 11h6 M9 15h6", "Download": "M12 4v11 M7 11l5 5 5-5 M5 20h14",
     "Certificate": "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 11.500l2 2 4-4", "Project": "M4 7l8-4 8 4-8 4z M4 12l8 4 8-4 M4 17l8 4 8-4",
@@ -23,6 +24,11 @@ ICONS = {
     "User": "M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z M3 20c0-4 3-6 6-6s6 2 6 6 M17 8v6 M14 11h6", "AccessAttempt": "M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v9H5z M12 14v3", "AccessLog": "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v4l3 2",
     "Telegram": "M21 4L3 11l6 2 2 6 3-4 4 3z M9 13l8-6", "Home": "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
 }
+
+
+@register.simple_tag
+def me():
+    return Profile.objects.first()
 
 
 @register.simple_tag

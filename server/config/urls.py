@@ -15,12 +15,16 @@ admin.site.index_title = "Control panel"
 
 urlpatterns = [
     path("", include(two_factor_urls)),
+    path("panel/cv/<str:kind>/<int:page>", admin.site.admin_view(views.cv_page), name="cv-page"),
+    path("panel/photo", views.owner_photo, name="panel-photo"),
     path("enter/", views.enter, name="enter"),
     path("panel/", admin.site.urls),
     path("api/health", views.health),
     path("api/content", views.content),
     path("api/messages", views.receive_message),
     path("get/<int:pk>", views.get_file),
+    path("api/cv.pdf", views.cv_file, {"kind": "cv"}, name="cv-pdf"),
+    path("api/resume.pdf", views.cv_file, {"kind": "resume"}, name="resume-pdf"),
     path("api/posts", views.older_posts),
     path("api/telegram", views.telegram_hook),
     path("api/visit", views.record_visit),

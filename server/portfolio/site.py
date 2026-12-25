@@ -20,9 +20,10 @@ def name_in_authenticator():
 
 
 GROUPS = [
+    ("Me", ["Profile", "CVBook"]),
     ("Inbox", ["Message", "Visit", "DownloadRecord"]),
     ("Publish", ["Post", "Download", "Certificate", "Project", "Document"]),
-    ("Website", ["Profile", "Focus", "Stop", "SkillGroup", "Award", "SocialLink"]),
+    ("Website", ["Focus", "Stop", "SkillGroup", "Award", "SocialLink"]),
     ("Security", ["BlockedAddress", "User", "AccessAttempt", "AccessLog"]),
 ]
 EVENTS = ["messages", "downloads", "logins", "probes", "visits"]

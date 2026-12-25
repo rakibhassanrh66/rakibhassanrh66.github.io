@@ -7,7 +7,9 @@ export interface Certificate { title: string; issuer: string; date: string; text
 export interface Stop { when: string; title: string; note: string; quote?: string; art: string }
 export interface Post { title: string; date: string; body: string; image: string; url: string }
 export interface Download { title: string; text: string; version: string; date: string; size: number; sha256: string; count: number; url: string }
-export type Content = Omit<typeof bundled, 'projects' | 'certificates' | 'journey' | 'posts' | 'downloads' | 'more'> & {
+export interface Detail { label: string; value: string; link: string }
+export type Content = Omit<typeof bundled, 'profile' | 'projects' | 'certificates' | 'journey' | 'posts' | 'downloads' | 'more'> & {
+  profile: Omit<typeof bundled.profile, 'details'> & { details?: Detail[] };
   projects: Project[]; certificates: Certificate[]; journey: Stop[]; posts: Post[]; downloads: Download[]; more: boolean;
 };
 

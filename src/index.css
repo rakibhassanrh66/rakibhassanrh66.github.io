@@ -261,3 +261,5 @@
 /* Very small phones */
 @media (max-width: 359px) { .split { grid-template-columns: 1fr; row-gap: 2.2rem; } .split-col.is-l { justify-self: start; justify-items: start; text-align: left; } .split-img { height: 30% !important; } .cert-grid, .cards { grid-template-columns: 1fr; } .cert-grid li:first-child { grid-column: auto; } .id-card { width: 8.4rem; } .id-card span { display: none; } .suit-toggle { padding-right: 1rem; font-size: .9rem; } .footer-line { font-size: 2rem; } .footer-col { font-size: 1.05rem; } .square { width: 2.6rem; height: 2.6rem; } .section-head h2 { font-size: 2.2rem; } }
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) { .journey-pin { position: sticky; top: 0; } }
+
+.sent { justify-self: end; max-width: 34rem; padding: 1rem 1.3rem; border-radius: 1.4rem 1.4rem .3rem 1.4rem; background: var(--ink); color: var(--snow); animation: rise .5s var(--ease); transition: opacity .3s; } .sent p { white-space: pre-line; overflow-wrap: anywhere; } .sent small { color: var(--accent); } .sent.sending { opacity: .65; }

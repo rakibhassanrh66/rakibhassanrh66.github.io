@@ -15,3 +15,10 @@ cryptography
 defusedxml
 pypdf
 redis
+reportlab
+pypdfium2
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-django
+opentelemetry-instrumentation-redis
+opentelemetry-instrumentation-psycopg

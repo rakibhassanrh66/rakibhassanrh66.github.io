@@ -20,7 +20,7 @@ class PortfolioConfig(AppConfig):
 
         def forget(sender, **kwargs):
             if sender.__module__ == "portfolio.models" and sender.__name__ not in ("Visit", "Heartbeat", "Message", "DownloadRecord"):
-                cache.delete_many(["content", "blocked"])
+                cache.delete_many(["content", "blocked", "pdf:cv", "pdf:resume"])
 
         for signal in (post_save, post_delete):
             signal.connect(forget, weak=False, dispatch_uid="forget-cache")

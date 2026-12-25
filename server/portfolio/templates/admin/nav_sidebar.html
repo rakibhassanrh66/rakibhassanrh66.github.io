@@ -1,4 +1,5 @@
 {% load panel %}<nav class="sticky dock" id="nav-sidebar" aria-label="Panel">
+  {% me as owner %}{% if owner %}<a class="card3d" href="{% url 'admin:portfolio_profile_changelist' %}"><img src="{% url 'panel-photo' %}" alt="" width="52" height="52"><span><b>{{ owner.name }}</b><small>Edit my profile</small></span></a>{% endif %}
   <a class="to home" href="{% url 'admin:index' %}"{% if request.path == '/panel/' %} aria-current="page"{% endif %}>{% icon "Home" %}<span>Overview</span></a>
   {% include "admin/app_list.html" with app_list=available_apps %}
   {% if user.is_superuser %}<div class="module group"><h2>Alerts</h2><div class="row"><a class="to" href="{% url 'admin:telegram' %}"{% if 'telegram' in request.path %} aria-current="page"{% endif %}>{% icon "Telegram" %}<span>Telegram</span></a></div></div>{% endif %}

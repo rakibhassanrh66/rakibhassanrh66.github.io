@@ -12,7 +12,9 @@ from django.utils import timezone
 
 
 class Profile(models.Model):
-    """One row: the texts at the top of the site."""
+    """One row: who you are. The website, the CV and the resume all read it from here."""
+    photo = models.ImageField("CV photo", upload_to="profile/", blank=True, help_text="A formal photo for the CV and resume. Leave empty to keep the current one.")
+    website = models.CharField(max_length=120, blank=True, default="rakib.srown.com")
     name = models.CharField(max_length=80)
     role = models.CharField(max_length=120)
     location = models.CharField(max_length=120)
@@ -24,12 +26,71 @@ class Profile(models.Model):
     summary = models.TextField()
     defend = models.CharField(max_length=200)
     build = models.CharField(max_length=200)
+    cv_summary = models.TextField("CV summary", blank=True)
+    resume_summary = models.TextField("resume summary", blank=True, help_text="One or two sentences.")
+    interests = models.TextField(blank=True, help_text="Shown at the end of the CV.")
 
     class Meta:
-        verbose_name_plural = "profile"
+        verbose_name = verbose_name_plural = "my profile"
 
     def __str__(self):
         return self.name
+
+    @property
+    def cv_links(self):
+        return [x for x in SocialLink.objects.filter(visible=True) if x.url.startswith("http")]
+
+
+class ProfileDetail(models.Model):
+    """Anything else worth telling, such as a second phone number, nationality or a driving licence."""
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="details")
+    order = models.PositiveIntegerField(default=0)
+    label = models.CharField(max_length=40)
+    value = models.CharField(max_length=160, blank=True)
+    link = models.CharField(max_length=300, blank=True)
+    on_site = models.BooleanField("website", default=False)
+    on_cv = models.BooleanField("CV", default=True)
+    on_resume = models.BooleanField("resume", default=False)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "extra detail"
+
+    def __str__(self):
+        return self.label
+
+
+class CVItem(models.Model):
+    """One entry of the CV. The resume uses its own shorter title and points when they are filled in."""
+    SECTIONS = [("experience", "Experience"), ("education", "Education"), ("certificate", "Certificates"), ("skill", "Skills"), ("language", "Languages"), ("project", "Projects"), ("award", "Awards"), ("volunteer", "Volunteering")]
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="cv_items")
+    section = models.CharField(max_length=12, choices=SECTIONS)
+    order = models.PositiveIntegerField(default=0, help_text="Lower numbers come first.")
+    in_cv = models.BooleanField("show in CV", default=True)
+    in_resume = models.BooleanField("show in resume", default=False)
+    when = models.CharField("date", max_length=40, blank=True)
+    title = models.CharField(max_length=160)
+    place = models.CharField(max_length=200, blank=True)
+    tech = models.CharField("tools", max_length=240, blank=True)
+    points = models.TextField(blank=True, help_text="One point per line. Put *stars* around words to make them bold.")
+    links = models.TextField(blank=True, help_text="One address per line.")
+    resume_title = models.CharField("shorter title for the resume", max_length=200, blank=True)
+    resume_points = models.TextField("shorter points for the resume", blank=True, help_text="Leave empty to use the points above.")
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "CV entry"
+
+    def __str__(self):
+        return self.title
+
+
+class CVBook(Profile):
+    """The same profile row, opened as the CV editor."""
+
+    class Meta:
+        proxy = True
+        verbose_name = verbose_name_plural = "CV and resume"
 
 
 class Entry(models.Model):

@@ -1,25 +1,29 @@
 import hmac
+import io
 import json
 import logging
 from datetime import timedelta
 from pathlib import PurePath
 
+import pypdfium2
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db.models import F
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.views.static import serve
 
 from . import alerts
 from . import models as m
+from .cv.build import LIMIT, make
 from .net import client_ip
 from .scan import fingerprint, type_problem
 
@@ -88,6 +92,42 @@ def telegram_hook(request):
     return HttpResponse("ok")
 
 
+@login_required
+def owner_photo(request):
+    p = m.Profile.objects.first()
+    file = p.photo.open("rb") if p and p.photo else open(settings.BASE_DIR / "portfolio/cv/photo.jpg", "rb")
+    response = FileResponse(file)
+    response["Cache-Control"] = "private, max-age=300"
+    return response
+
+
+@require_GET
+@xframe_options_sameorigin
+def cv_file(request, kind):
+    data, pages = make(kind)
+    response = HttpResponse(data, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="Rakib_Hassan_{"CV" if kind == "cv" else "Resume"}.pdf"'
+    response["Cache-Control"] = "public, max-age=60"
+    response["X-Pages"] = str(pages)
+    return response
+
+
+def cv_page(request, kind, page):
+    """A picture of one PDF page, because phones cannot show a PDF inside a page."""
+    if kind not in LIMIT or not request.user.has_perm("portfolio.view_cvbook"):
+        raise PermissionDenied
+    data, pages = make(kind)
+    if not 1 <= page <= pages:
+        return HttpResponse(status=404)
+    out = io.BytesIO()
+    pdf = pypdfium2.PdfDocument(data)
+    pdf[page - 1].render(scale=1.5).to_pil().save(out, "WEBP", quality=88)
+    pdf.close()
+    response = HttpResponse(out.getvalue(), content_type="image/webp")
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
 def build_content():
     def rows(model, *fields):
         return [{f: getattr(o, f) for f in fields} for o in model.objects.filter(visible=True)]
@@ -95,6 +135,7 @@ def build_content():
     profile = m.Profile.objects.values("name", "role", "location", "email", "phone", "address", "tagline", "statement", "summary", "defend", "build").first()
     if not profile:
         return False
+    profile["details"] = list(m.ProfileDetail.objects.filter(on_site=True).values("label", "value", "link"))
     shown = lambda model: model.objects.filter(visible=True)
     posts = shown(m.Post)
     return {

@@ -174,6 +174,36 @@ class MessageTests(TestCase):
 
 
 @override_settings(**LIMITS)
+class CVTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        call_command("seed_content", stdout=io.StringIO())
+
+    def text(self, kind):
+        r = self.client.get(f"/api/{kind}.pdf")
+        return int(r["X-Pages"]), " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(r.content)).pages)
+
+    def test_documents_follow_the_panel(self):
+        from .models import CVItem, Profile
+
+        self.assertEqual((self.text("cv")[0], self.text("resume")[0]), (3, 1))
+        Profile.objects.get().details.create(label="Nationality", value="Bangladeshi", on_resume=True, on_site=True)
+        CVItem.objects.create(profile=Profile.objects.get(), section="certificate", title="Splunk <Core> & more", place="Splunk", in_resume=True)
+        p = Profile.objects.get()
+        p.phone = "+880 100"
+        p.save()
+        for kind in ("cv", "resume"):
+            for word in ("+880 100", "Nationality", "Splunk <Core> & more"):
+                self.assertIn(word, self.text(kind)[1])
+        profile = self.client.get("/api/content").json()["profile"]
+        self.assertEqual((profile["phone"], profile["details"][0]["label"]), ("+880 100", "Nationality"))
+
+    def test_preview_is_private(self):
+        self.assertEqual(self.client.get("/panel/cv/cv/1").status_code, 302)
+        self.assertEqual(self.client.get("/panel/photo").status_code, 302)
+
+
+@override_settings(**LIMITS)
 class DownloadTests(TestCase):
     def test_file_is_shared_counted_and_recorded(self):
         item = Download.objects.create(title="Tool", file=SimpleUploadedFile("tool.zip", b"PK data"))

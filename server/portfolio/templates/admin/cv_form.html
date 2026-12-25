@@ -1,0 +1,7 @@
+{% extends "admin/change_form.html" %}
+{% block form_top %}<section class="glass papers" data-stamp="{{ stamp }}">
+  <div class="papers-head"><h2>Preview</h2><div class="pick" role="tablist"><button type="button" role="tab" aria-selected="true" data-kind="cv">CV</button><button type="button" role="tab" aria-selected="false" data-kind="resume">Resume</button></div></div>
+  {% for kind, p in pages.items %}<p class="count{% if p.0 > p.1 %} over{% endif %}">{% if kind == 'cv' %}CV{% else %}Resume{% endif %}: {{ p.0 }} page{{ p.0|pluralize }}{% if p.0 > p.1 %}. That is over the limit of {{ p.1 }}. Untick an entry or shorten its points.{% endif %}</p>{% endfor %}
+  {% for kind, numbers in sheets.items %}<div class="sheets" data-sheets="{{ kind }}"{% if kind != "cv" %} hidden{% endif %}>{% for n in numbers %}<img src="{% url 'cv-page' kind n %}?v={{ stamp }}" alt="Page {{ n }}" width="892" height="1263" loading="lazy">{% endfor %}</div>{% endfor %}
+  <p class="open"><a class="button quiet" target="_blank" href="{% url 'cv-pdf' %}?v={{ stamp }}">Open CV</a> <a class="button quiet" target="_blank" href="{% url 'resume-pdf' %}?v={{ stamp }}">Open resume</a></p>
+</section>{% endblock %}

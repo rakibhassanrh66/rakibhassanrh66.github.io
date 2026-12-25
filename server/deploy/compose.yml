@@ -4,7 +4,7 @@ x-app: &app
   build: { context: ../.., dockerfile: server/Dockerfile }
   image: portfolio-server
   env_file: .env
-  environment: { REDIS_URL: "redis://redis:6379/0", MEDIA_ROOT: /data/media, PRIVATE_ROOT: /data/private, CLAMAV_HOST: clamav }
+  environment: { REDIS_URL: "redis://redis:6379/0", OTEL_EXPORTER_OTLP_ENDPOINT: "http://traces:4318", MEDIA_ROOT: /data/media, PRIVATE_ROOT: /data/private, CLAMAV_HOST: clamav }
   volumes: [files:/data]
   restart: unless-stopped
   depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
@@ -20,11 +20,27 @@ services:
     volumes: [pg:/var/lib/postgresql/data]
     restart: unless-stopped
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U portfolio"], interval: 5s, retries: 20 }
-  web:
+  setup: # runs once before the web servers start, so two of them never migrate at the same time
     <<: *app
-    command: sh -c "python manage.py migrate --noinput && python manage.py seed_content && exec gunicorn config.wsgi -b 0.0.0.0:8000 -w 2 --threads 8 --timeout 600"
-    ports: ["127.0.0.1:8000:8000"]
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed_content"
+    restart: "no"
+  web: # two copies; the balancer in front sends requests to whichever is free and healthy
+    <<: *app
+    command: gunicorn config.wsgi -b 0.0.0.0:8000 -w 2 --threads 8 --timeout 600
+    deploy: { replicas: 2 }
+    depends_on: { setup: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"], interval: 10s, retries: 12 }
+  balancer:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:8000:8000"]
+    configs: [{ source: balancer, target: /etc/caddy/Caddyfile }]
+    restart: unless-stopped
+    depends_on: { web: { condition: service_healthy } }
+  traces: # viewer: instabox port-forward <box> 16686, then http://localhost:16686
+    image: jaegertracing/all-in-one:latest
+    environment: { MEMORY_MAX_TRACES: 3000 }
+    ports: ["127.0.0.1:16686:16686"]
+    restart: unless-stopped
   worker:
     <<: *app
     command: python manage.py worker
@@ -38,7 +54,7 @@ services:
     profiles: [domain]
     env_file: .env
     ports: ["80:80", "443:443"]
-    command: sh -c "caddy reverse-proxy --from $$API_HOST --to web:8000"
+    command: sh -c "caddy reverse-proxy --from $$API_HOST --to balancer:8000"
     volumes: [caddy:/data]
     restart: unless-stopped
   backup:
@@ -50,3 +66,26 @@ services:
     depends_on: { db: { condition: service_healthy } }
     command: sh -c 'while true; do PGPASSWORD=$$POSTGRES_PASSWORD pg_dump -U portfolio portfolio | gzip > /backups/$$(date +%F).sql.gz; find /backups -mtime +14 -delete; sleep 86400; done'
 volumes: { pg: {}, files: {}, clam: {}, caddy: {}, backups: {} }
+configs:
+  balancer:
+    content: |
+      {
+        admin off
+        auto_https off
+      }
+      :8000 {
+        reverse_proxy {
+          dynamic a {
+            name web
+            port 8000
+            refresh 5s
+          }
+          lb_policy least_conn
+          lb_try_duration 10s
+          fail_duration 20s
+          max_fails 2
+          transport http {
+            dial_timeout 3s
+          }
+        }
+      }

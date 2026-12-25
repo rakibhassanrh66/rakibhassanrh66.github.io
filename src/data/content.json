@@ -10,7 +10,8 @@
   "statement": "I look after *servers and networks*, and I write the *software* that runs on them.",
   "summary": "I finished my Computer Science degree in 2026 and work as a Cyber Security Intern in the Systems Unit at Grameen Communications. On a normal day I am on a Linux server, reading logs or building a network lab. In my own time I write software. My final-year project, AFOS, has 70 screens and about 66,000 lines of Dart, and I built it alone.",
   "defend": "I check open ports, read the logs and lock servers down.",
-  "build": "I build the apps, APIs and admin panels people log in to."
+  "build": "I build the apps, APIs and admin panels people log in to.",
+  "details": []
  },
  "social": [
   {
@@ -604,11 +605,11 @@
  "documents": [
   {
    "label": "Full CV",
-   "url": "/Rakib_Hassan_CV.pdf"
+   "url": "https://rakib.srown.com/Rakib_Hassan_CV.pdf"
   },
   {
    "label": "One-page resume",
-   "url": "/Rakib_Hassan_Resume.pdf"
+   "url": "https://rakib.srown.com/Rakib_Hassan_Resume.pdf"
   }
  ],
  "downloads": [],
