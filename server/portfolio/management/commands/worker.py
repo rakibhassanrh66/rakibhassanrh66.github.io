@@ -49,18 +49,38 @@ def summarise(text):
     return r.json()["response"][:1000]
 
 
+def check_file(msg):
+    """Runs every scanner that is set up. If one cannot answer, the file stays locked as "waiting" and is tried again."""
+    with msg.file.open("rb") as f:
+        data = f.read()
+    active, results, missing = scan.active_content(msg.filename, data), {}, []
+    for name, run in (("ClamAV", lambda: scan.clamav(data)), ("VirusTotal", lambda: scan.virustotal(msg.sha256))):
+        try:
+            results[name] = run()
+        except (requests.RequestException, OSError, RuntimeError, KeyError, ValueError) as e:
+            log.warning("%s failed: %s", name, type(e).__name__)
+            results[name] = "no answer yet"
+            missing.append(name)
+    verdict = scan.verdict(*("not checked" if v == "no answer yet" else v for v in results.values()), active)
+    msg.verdict = verdict if verdict == "dangerous" or not missing else "waiting"
+    msg.report = f"ClamAV: {results['ClamAV']}. VirusTotal: {results['VirusTotal']}. Active content: {', '.join(active) or 'none'}."[:300]
+    msg.save(update_fields=["verdict", "report"])  # kept even if a later step fails
+
+
+def recheck_files():
+    if not cache.add("recheck", True, 60):  # once a minute
+        return
+    for msg in Message.objects.filter(done=True, verdict="waiting").exclude(file="")[:3]:
+        check_file(msg)
+        if msg.verdict != "waiting":
+            alerts.send_scan_result(msg)
+
+
 def handle_message(msg):
     locate(msg)
     msg.email_check = attempt("Email check", lambda: net.check_email(msg.email), "unknown")
     if msg.file:
-        with msg.file.open("rb") as f:
-            data = f.read()
-        active = scan.active_content(msg.filename, data)
-        av = attempt("ClamAV", lambda: scan.clamav(data), "not checked")
-        vt = attempt("VirusTotal", lambda: scan.virustotal(msg.sha256), "not checked")
-        msg.verdict = scan.verdict(av, vt, active)
-        msg.report = f"ClamAV: {av}. VirusTotal: {vt}. Active content: {', '.join(active) or 'none'}."[:300]
-        msg.save(update_fields=["verdict", "report"])  # kept even if a later step fails
+        check_file(msg)
     msg.summary = attempt("AI summary", lambda: summarise(msg.body), "")
     msg.done = True
     msg.save()
@@ -101,6 +121,7 @@ def run_once():
         guarded(handle_visit, visit)
     for record in DownloadRecord.objects.filter(done=False).select_related("item").order_by("created")[:30]:
         guarded(handle_download, record)
+    recheck_files()
     for model in (Visit, DownloadRecord):
         model.objects.filter(created__lt=timezone.now() - timedelta(days=settings.VISIT_DAYS)).delete()
 

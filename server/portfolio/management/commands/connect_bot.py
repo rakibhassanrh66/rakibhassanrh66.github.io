@@ -3,7 +3,7 @@ import sys
 
 from django.core.management.base import BaseCommand, CommandError
 
-from portfolio.alerts import TelegramError, call, connect_hook
+from portfolio.alerts import TelegramError, call, connect_hook, forget_threads
 from portfolio.models import Telegram
 
 
@@ -28,5 +28,6 @@ def attach(token):
     t.bot, t.chat, t.offset, t.code = me["username"], "", 0, secrets.token_hex(6)
     t.hook = ""
     t.save()
+    forget_threads()
     connect_hook(t)
     return t

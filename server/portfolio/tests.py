@@ -133,6 +133,25 @@ class MessageTests(TestCase):
         self.assertEqual(Message.objects.filter(done=False).count(), 0)
         self.assertEqual(Message.objects.exclude(file="").get().verdict, "failed")
 
+    def test_file_stays_locked_while_a_scanner_is_down(self):
+        self.send("a.txt", b"hi")
+        with patch.object(net, "check_email", return_value="ok"), patch("portfolio.alerts.send", return_value=1), patch.object(scan, "clamav", side_effect=OSError):
+            for _ in range(5):
+                cache.delete("recheck")
+                call_command("worker", once=True)
+            self.assertEqual(Message.objects.get().verdict, "waiting")
+        cache.delete("recheck")
+        self.work()
+        self.assertEqual(Message.objects.get().verdict, "clean")
+
+    def test_long_message_still_fits_and_arrives(self):
+        from . import alerts
+
+        msg = Message.objects.create(ip="8.8.8.8", name="&" * 120, email="a@example.com", body="<&>" * 1600, filename="&" * 160, verdict="clean")
+        card = alerts.message_card(msg)
+        self.assertLess(len(card), 4096)
+        self.assertTrue(card.count("<blockquote>") == card.count("</blockquote>") == 1)
+
     def test_same_message_is_stored_once(self):
         self.assertEqual([self.send(key="abc").status_code for _ in range(2)], [201, 200])
         self.assertEqual(Message.objects.count(), 1)

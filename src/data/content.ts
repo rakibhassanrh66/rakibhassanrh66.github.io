@@ -19,12 +19,14 @@ export const useContent = () => useContext(ContentContext);
 
 /** Starts from the bundled copy, so the page never waits for the server, then takes the live version. */
 export function useLiveContent() {
+  const same = (c: Content) => JSON.stringify(c, (k, v) => (k === 'id' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '').sort()) : v));
   const [content, setContent] = useState(initial);
   useEffect(() => {
     if (!API) return;
     fetch(`${API}/api/content`, { signal: AbortSignal.timeout(8000) })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Content API answered ${r.status}`))))
-      .then((live: Content) => setContent(live))
+      // An unchanged answer must not rebuild the page: that would restart animations and move the layout.
+      .then((live: Content) => setContent((now) => (same(live) === same(now) ? now : live)))
       .catch((e) => console.warn('Using bundled content:', e.message));
   }, []);
   return content;

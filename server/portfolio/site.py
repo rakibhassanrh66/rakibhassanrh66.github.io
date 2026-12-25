@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.urls import path
 from two_factor.admin import AdminSiteOTPRequired
 
-from .alerts import TelegramError, send
+from .alerts import TelegramError, forget_threads, send
 from .management.commands.connect_bot import attach
 
 def name_in_authenticator():
@@ -73,6 +73,7 @@ class PanelSite(AdminSiteOTPRequired):
             t.set_token("")
             t.bot = t.chat = t.code = t.hook = ""
             t.save()
+            forget_threads()
             messages.success(request, "Bot disconnected.")
         if action:
             return redirect("admin:telegram")

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useContent } from '@/data/content';
-import { gsap, useGSAP } from '@/lib/motion';
+import { gsap, ScrollTrigger, useGSAP } from '@/lib/motion';
 import { Contours, Signature, WorkIcon } from '@/components/ui/Marks';
 import Btn from '@/components/ui/Btn';
 
@@ -12,9 +12,14 @@ export default function Story() {
     mm.add('(min-width: 900px) and (prefers-reduced-motion: no-preference)', () => {
       const track = root.current!.querySelector<HTMLElement>('.track')!;
       const far = () => track.scrollWidth - innerWidth;
+      // CSS sticky holds the scene. The section only has to be tall enough for the sideways distance.
+      const section = root.current!.querySelector<HTMLElement>('.journey')!;
+      const size = () => { section.style.height = `${far() + innerHeight}px`; };
+      size();
+      ScrollTrigger.addEventListener('refreshInit', size);
       const move = gsap.to(track, {
         x: () => -far(), ease: 'none',
-        scrollTrigger: { trigger: '.journey', pin: '.journey-pin', start: 'top top', end: () => `+=${far()}`, scrub: true, invalidateOnRefresh: true },
+        scrollTrigger: { trigger: '.journey', start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true },
       });
       gsap.fromTo('.journey-pin', { '--tone': 0 }, { '--tone': 1, ease: 'none', scrollTrigger: { trigger: '.journey', start: 'top top', end: () => `+=${far() * 0.7}`, scrub: true, onUpdate: (t) => document.documentElement.classList.toggle('toned', t.progress > 0.5) } });
       gsap.utils.toArray<HTMLElement>('.stop').forEach((el) => {
@@ -22,6 +27,7 @@ export default function Story() {
         if (art) gsap.fromTo(art, { xPercent: -7 }, { xPercent: 7, ease: 'none', scrollTrigger: { trigger: el, containerAnimation: move, start: 'left right', end: 'right left', scrub: true } });
         gsap.from(el, { clipPath: 'inset(0 0 100% 0)', duration: 1, ease: 'power3.inOut', scrollTrigger: { trigger: el, containerAnimation: move, start: 'left 92%' } });
       });
+      return () => { ScrollTrigger.removeEventListener('refreshInit', size); section.style.height = ''; };
     });
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const s = { trigger: '.split', start: 'top bottom', end: 'bottom bottom', scrub: true };

@@ -1,7 +1,8 @@
 """Telegram: designed alerts with buttons, email replies, and commands from the owner's own chat."""
 import logging
+import re
 import secrets
-from html import escape
+from html import escape, unescape
 
 import requests
 from django.conf import settings
@@ -52,8 +53,13 @@ def send(text, buttons=(), kind=None, **extra):
     token, chat = t.get_token(), t.get_chat()
     if not (token and chat):
         return None
+    options = {"chat_id": chat, "link_preview_options": {"is_disabled": True}, **({"reply_markup": keyboard(buttons)} if buttons else {}), **extra}
     try:
-        return call(token, "sendMessage", chat_id=chat, text=text[:4096], parse_mode="HTML", link_preview_options={"is_disabled": True}, **({"reply_markup": keyboard(buttons)} if buttons else {}), **extra)["message_id"]
+        return call(token, "sendMessage", text=text, parse_mode="HTML", **options)["message_id"]
+    except TelegramError as e:
+        log.error("%s", e)
+    try:  # an alert must arrive even when its design is refused
+        return call(token, "sendMessage", text=unescape(re.sub(r"</?[a-z]+>", "", text))[:4000], **options)["message_id"]
     except TelegramError as e:
         log.error("%s", e)
         return None
@@ -68,14 +74,21 @@ def when(o):
     return f"🕒 {timezone.localtime(o.created):%d %b %Y, %H:%M}"
 
 
+def fitted(text, room):
+    """Escapes the text and shortens it before escaping, so a tag or symbol is never cut in half."""
+    keep = min(len(text), room)
+    while len(escape(text[:keep])) > room:
+        keep = int(keep * 0.9)
+    return escape(text[:keep]) + ("…" if keep < len(text) else "")
+
+
 def message_card(m):
     mail = {"ok": "✅ real mail domain", "disposable": "⚠️ throwaway address", "no mail server": "⛔ domain has no mail"}.get(m.email_check, "❔ not checked")
-    body = m.body[:2200] + ("…" if len(m.body) > 2200 else "")
-    text = f"📩 <b>New message</b>\n{LINE}\n👤 <b>{escape(m.name)}</b>\n✉️ {escape(m.email)}  {mail}\n{origin(m)}\n{when(m)}\n\n<blockquote>{escape(body)}</blockquote>"
+    text = f"📩 <b>New message</b>\n{LINE}\n👤 <b>{escape(m.name)}</b>\n✉️ {escape(m.email)}  {mail}\n{origin(m)}\n{when(m)}\n\n<blockquote>{fitted(m.body, 2200)}</blockquote>"
     if m.filename:
         text += f"\n📎 <b>{escape(m.filename)}</b>\n{VERDICTS.get(m.verdict, m.verdict)}"
     if m.summary:
-        text += f"\n\n🤖 <i>{escape(m.summary[:400])}</i>"
+        text += f"\n\n🤖 <i>{fitted(m.summary, 400)}</i>"
     return text + "\n\n<i>Reply to this message to answer by email.</i>"
 
 
@@ -90,6 +103,17 @@ def send_message_card(m, kind=None):
     if sent:
         Message.objects.filter(pk=m.pk).update(telegram_id=sent)
     return sent
+
+
+def forget_threads():
+    """Message numbers belong to one bot and chat. With another bot they would point at the wrong visitor."""
+    from .models import Message
+
+    Message.objects.update(telegram_id=None, ask_id=None)
+
+
+def send_scan_result(m):
+    send(f"📎 <b>File check finished</b>\n{LINE}\n{escape(m.filename)} from {escape(m.name)}\n{VERDICTS.get(m.verdict, m.verdict)}", [[("🔎 Open in panel", panel("portfolio_message_change", m.pk))]], "messages")
 
 
 def send_probe(v):
