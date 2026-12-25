@@ -32,9 +32,8 @@ def make_pdf(js=False, password=None):
     return out.getvalue()
 
 
-def packed_pdf():
-    """JavaScript hidden in a compressed object stream, with a long dictionary and a predictor."""
-    inner = b"5 0 <</S/JavaScript/JS(app.alert(1))>>"
+def packed_pdf(inner=b"5 0 <</S/JavaScript/JS(app.alert(1))>>", header=4, indexed=True):
+    """One object inside a compressed stream, with a long dictionary and a predictor."""
     rows = b"".join(b"\x00" + inner[i:i + 8].ljust(8) for i in range(0, len(inner), 8))
     body = zlib.compress(rows)
     objs = {1: b"<</Type/Catalog/Pages 2 0 R/Names 5 0 R>>", 2: b"<</Type/Pages/Kids[]/Count 0>>",
@@ -42,9 +41,9 @@ def packed_pdf():
     data, at = b"%PDF-1.7\n", {}
     for n, o in objs.items():
         at[n] = len(data)
-        data += b"%d 0 obj" % n + o + b"\nendobj\n"
+        data += b"%d 0 obj" % (header if n == 4 else n) + o + b"\nendobj\n"
     start = len(data)
-    table = b"".join(bytes([t]) + a.to_bytes(3, "big") + bytes([i]) for t, a, i in [(0, 0, 0), (1, at[1], 0), (1, at[2], 0), (1, start, 0), (1, at[4], 0), (2, 4, 0)])
+    table = b"".join(bytes([t]) + a.to_bytes(3, "big") + bytes([i]) for t, a, i in [(0, 0, 0), (1, at[1], 0), (1, at[2], 0), (1, start, 0), (1, at[4], 0), (2, 4, 0) if indexed else (0, 0, 0)])
     return data + b"3 0 obj<</Type/XRef/Size 6/Root 1 0 R/W[1 3 1]/Length %d>>stream\n" % len(table) + table + b"\nendstream\nendobj\nstartxref\n%d\n%%%%EOF" % start
 LIMITS = {"LOOKUP_IP": False, "TELEGRAM_TOKEN": "", "VIRUSTOTAL_KEY": "", "CLAMAV_HOST": "", "OLLAMA_URL": "", "PRIVATE_ROOT": PRIVATE, "CORS_ALLOWED_ORIGINS": ["http://localhost:5199"], "SECURE_SSL_REDIRECT": False}
 
@@ -106,6 +105,7 @@ class MessageTests(TestCase):
             ("a.pdf", make_pdf(js=True), True), ("b.pdf", packed_pdf(), True), ("c.pdf", make_pdf(), False), ("p.pdf", make_pdf(password="x"), True), ("q.pdf", b"%PDF-1.7 junk", True),
             ("extra.pdf", make_pdf() + b"\n99 0 obj<</S/J#61vaScript>>endobj", True), ("ok.csv", b"name,total,phone\nA,-5,+880 1643-537724\n", False), ("bom.csv", b"\xef\xbb\xbf=1+1", True),
             ("gap.pdf", make_pdf() + b"\n99%x\n0\tobj<</A 1>>endobj", True), ("again.pdf", make_pdf() + b"\n1 0 obj<</Type/Obj#53tm/N 1>>stream\nx\nendstream endobj", True),
+            ("plain-pack.pdf", packed_pdf(b"5 0 <</Note(hello)>>"), False), ("renamed.pdf", packed_pdf(b"5 0 <</Note(hello)>>", header=7), True), ("unindexed.pdf", packed_pdf(b"5 0 <</Note(hello)>>", indexed=False), True),
             ("far.pdf", make_pdf() + b"\n1 0 obj<<" + b" " * 9000 + b"/Type/ObjStm>>stream\nx\nendstream endobj", True), ("wide.pdf", make_pdf() + b"\n1" + b" " * 500 + b"0 %" + b"c" * 900 + b"\nobj<<>>endobj", True),
             ("sep.csv", b"\xef\xbb\xbfSEP=~\na~=1+1", True), ("num.csv", b"a;b\nx;=1+cmd", True), ("quote.csv", b'a,"' + b" " * 40 + b'@SUM(1)"', True), ("ole.docx", docx(link.replace("TargetMode='External'", "").format("oleObject")), True),
             ("types.docx", docx("<Types><Override ContentType='application/vnd.ms-word.vbaData+xml'/></Types>", "[Content_Types].xml"), True), ("bad.csv", b"name\n =HYPERLINK(1)", True), ("slow.csv", b"\n" * 4_000_000, False),
