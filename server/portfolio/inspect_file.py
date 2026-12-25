@@ -1,6 +1,8 @@
 """Finds content that can run or load by itself. Started by scan.py as its own process: python inspect_file.py <type> < file"""
+import csv
 import io
 import json
+import logging
 import re
 import sys
 import zipfile
@@ -10,27 +12,68 @@ BUDGET = 10 * 1024 * 1024
 
 
 def pdf(data):
+    """Walks every object. Anything irregular is reported, because other PDF readers may repair it differently."""
     import pypdf
 
+    class Notes(logging.Handler):
+        seen = False
+
+        def emit(self, record):
+            Notes.seen = True
+
+    logger = logging.getLogger("pypdf")
+    logger.addHandler(Notes())
+    logger.propagate = False
     reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
     if reader.is_encrypted:
         return ["password-protected"]
-    found = set()
+    listed = {n for table in reader.xref.values() for n in table} | set(reader.xref_objStm)
+    found, visited = set(), set()
+    todo = [(n, g) for g, table in reader.xref.items() for n in table if n] + [(n, 0) for n in reader.xref_objStm if n]
     stack = [reader.trailer]
-    ids = {(n, g) for g, table in reader.xref.items() for n in table} | {(n, 0) for n in reader.xref_objStm}
-    for n, g in ids:
-        if n:
-            stack.append(reader.get_object(pypdf.generic.IndirectObject(n, g, reader)))
-    while stack:
+    while stack or todo:
+        if not stack:
+            ref = todo.pop()
+            if ref in visited:
+                continue
+            visited.add(ref)
+            o = reader.get_object(pypdf.generic.IndirectObject(*ref, reader))
+            if o is None:
+                found.add("irregular structure")
+            else:
+                stack.append(o)
+            continue
         o = stack.pop()
-        if isinstance(o, dict):
+        if isinstance(o, pypdf.generic.IndirectObject):
+            todo.append((o.idnum, o.generation))
+        elif isinstance(o, dict):
             found |= PDF_RISKS & {str(k) for k in o}
-            stack.extend(dict.values(o))  # raw values: links are already listed above
+            stack.extend(dict.values(o))
         elif isinstance(o, list):
             stack.extend(list.__iter__(o))
         elif isinstance(o, pypdf.generic.NameObject) and str(o) in PDF_RISKS:
             found.add(str(o))
-    return sorted(found)
+    # Second look at the raw bytes: unlisted objects, and risky names a lenient reader could still pick up.
+    if Notes.seen or {int(n) for n in re.findall(rb"(?<![0-9])([0-9]{1,8}) [0-9]{1,5} obj\b", data)} - listed:
+        found.add("irregular structure")
+    names = {"/" + re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), n).decode("latin-1") for n in re.findall(rb"/([A-Za-z#][A-Za-z0-9#]{0,60})", data)}
+    return sorted(found | (names & {"/JavaScript", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/RichMedia", "/XFA"}))
+
+
+def csv_formulas(data):
+    text = data.decode("utf-8-sig", errors="replace")
+    number = re.compile(r"[+\-]?[0-9][0-9 .,()%/:\-]*")
+    for delimiter in ",;\t|":
+        for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter):
+            for cell in row:
+                cell = cell.lstrip("".join(map(chr, range(33))) + "\x7f\u00a0\u200b\ufeff'\"")
+                if cell[:1] in tuple("=@+-\uff1d\uff20\uff0b\uff0d") and not number.fullmatch(cell.rstrip()):
+                    return ["spreadsheet formulas"]
+    return []
+
+
+# Word parts that can hold or fetch active content, whatever the part is called.
+DOCX_RISKS = {"oleobject", "package", "control", "activexcontrolbinary", "vbaproject", "wordvbadata", "attachedtemplate", "afchunk", "frame", "subdocument"}
 
 
 def docx(data):
@@ -47,17 +90,23 @@ def docx(data):
                 found.add("macros")
             if "embeddings/" in name or "activex/" in name:
                 found.add("embedded objects")
-            if not name.endswith(".rels"):
+            types = name == "[content_types].xml"
+            if not types and not name.endswith(".rels"):
                 continue
             with z.open(item) as f:
                 raw = f.read(budget + 1)
             budget -= len(raw)
             if budget < 0:
                 return sorted(found | {"oversized links"})
+            if types:
+                kinds = " ".join(e.get("ContentType", "") for e in ElementTree.fromstring(raw).iter()).lower()
+                found.update(label for word, label in (("oleobject", "embedded objects"), ("activex", "embedded objects"), ("vba", "macros"), ("macroenabled", "macros")) if word in kinds)
+                continue
             for rel in ElementTree.fromstring(raw).iter():
                 kind = rel.get("Type", "").rsplit("/", 1)[-1]
-                if rel.get("TargetMode", "").lower() == "external" and kind.lower() != "hyperlink":
-                    found.add(f"external {kind[:30]}")
+                outside = rel.get("TargetMode", "").lower() == "external"
+                if kind.lower() in DOCX_RISKS or (outside and kind.lower() != "hyperlink"):
+                    found.add(f"{'external ' if outside else ''}{kind[:30]}")
     return sorted(found)
 
 
@@ -68,8 +117,8 @@ def inspect(ext, data):
         return docx(data)
     if ext == "doc" and b"V\0B\0A\0" in data:
         return ["macros"]
-    if ext == "csv" and re.search(rb'(?:^|[,;\t\r\n"])[ ]{0,16}[=@+\-][A-Za-z(@]', data):
-        return ["spreadsheet formulas"]
+    if ext == "csv":
+        return csv_formulas(data)
     return []
 
 
