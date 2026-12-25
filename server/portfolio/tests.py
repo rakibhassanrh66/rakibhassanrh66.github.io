@@ -32,12 +32,12 @@ def make_pdf(js=False, password=None):
     return out.getvalue()
 
 
-def packed_pdf(inner=b"5 0 <</S/JavaScript/JS(app.alert(1))>>", header=4, indexed=True):
+def packed_pdf(inner=b"5 0 <</S/JavaScript/JS(app.alert(1))>>", header=4, indexed=True, kind=b"/ObjStm"):
     """One object inside a compressed stream, with a long dictionary and a predictor."""
     rows = b"".join(b"\x00" + inner[i:i + 8].ljust(8) for i in range(0, len(inner), 8))
     body = zlib.compress(rows)
     objs = {1: b"<</Type/Catalog/Pages 2 0 R/Names 5 0 R>>", 2: b"<</Type/Pages/Kids[]/Count 0>>",
-            4: b"<</Type/ObjStm" + b" " * 900 + b"/N 1/First 4/Filter/FlateDecode/DecodeParms<</Predictor 12/Columns 8>>/Length %d>>stream\n" % len(body) + body + b"\nendstream"}
+            4: b"<</Type" + kind + b" " * 900 + b"/N 1/First 4/Filter/FlateDecode/DecodeParms<</Predictor 12/Columns 8>>/Length %d>>stream\n" % len(body) + body + b"\nendstream"}
     data, at = b"%PDF-1.7\n", {}
     for n, o in objs.items():
         at[n] = len(data)
@@ -106,6 +106,7 @@ class MessageTests(TestCase):
             ("extra.pdf", make_pdf() + b"\n99 0 obj<</S/J#61vaScript>>endobj", True), ("ok.csv", b"name,total,phone\nA,-5,+880 1643-537724\n", False), ("bom.csv", b"\xef\xbb\xbf=1+1", True),
             ("gap.pdf", make_pdf() + b"\n99%x\n0\tobj<</A 1>>endobj", True), ("again.pdf", make_pdf() + b"\n1 0 obj<</Type/Obj#53tm/N 1>>stream\nx\nendstream endobj", True),
             ("plain-pack.pdf", packed_pdf(b"5 0 <</Note(hello)>>"), False), ("renamed.pdf", packed_pdf(b"5 0 <</Note(hello)>>", header=7), True), ("unindexed.pdf", packed_pdf(b"5 0 <</Note(hello)>>", indexed=False), True),
+            ("lying.pdf", packed_pdf(b"8 0 <</Note(hello)>>"), True), ("disguised.pdf", packed_pdf(b"5 0 <</Note(hello)>>", kind=b"/Other", indexed=False), True),
             ("far.pdf", make_pdf() + b"\n1 0 obj<<" + b" " * 9000 + b"/Type/ObjStm>>stream\nx\nendstream endobj", True), ("wide.pdf", make_pdf() + b"\n1" + b" " * 500 + b"0 %" + b"c" * 900 + b"\nobj<<>>endobj", True),
             ("sep.csv", b"\xef\xbb\xbfSEP=~\na~=1+1", True), ("num.csv", b"a;b\nx;=1+cmd", True), ("quote.csv", b'a,"' + b" " * 40 + b'@SUM(1)"', True), ("ole.docx", docx(link.replace("TargetMode='External'", "").format("oleObject")), True),
             ("types.docx", docx("<Types><Override ContentType='application/vnd.ms-word.vbaData+xml'/></Types>", "[Content_Types].xml"), True), ("bad.csv", b"name\n =HYPERLINK(1)", True), ("slow.csv", b"\n" * 4_000_000, False),

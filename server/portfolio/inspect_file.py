@@ -6,13 +6,14 @@ import logging
 import re
 import sys
 import zipfile
-from collections import Counter
 
 PDF_RISKS = {"/JavaScript", "/JS", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/OpenAction", "/AA", "/RichMedia", "/XFA"}
 BUDGET = 10 * 1024 * 1024
 HEADER = re.compile(rb"[\x00\t\n\x0c\r ]{0,8}([0-9]{1,10})[\x00\t\n\x0c\r ]{1,8}([0-9]{1,5})[\x00\t\n\x0c\r ]{1,8}(?=obj)")
 # The keyword that starts an object: after white space, a digit or a comment's end, so "endobj" does not count.
 OBJ = re.compile(rb"(?<=[\x00\t\n\x0c\r 0-9])obj")
+
+NAME = re.compile(rb"/([A-Za-z#][A-Za-z0-9#]{0,60})")
 
 
 def unescape(b):
@@ -35,7 +36,7 @@ def pdf(data):
     reader = pypdf.PdfReader(io.BytesIO(data), strict=False)
     if reader.is_encrypted:
         return ["password-protected"]
-    found, visited, containers = set(), set(), {}
+    found, visited, inside = set(), set(), {}
     todo = [(n, g) for g, table in reader.xref.items() for n in table if n] + [(n, 0) for n in reader.xref_objStm if n]
     stack = [reader.trailer]
     while stack or todo:
@@ -45,12 +46,18 @@ def pdf(data):
                 continue
             visited.add(ref)
             o = reader.get_object(pypdf.generic.IndirectObject(*ref, reader))
-            if o is None:
+            if o is None or isinstance(o, pypdf.generic.NullObject):
                 found.add("irregular structure")
             else:
                 stack.append(o)
-                if isinstance(o, dict) and o.get("/Type") == "/ObjStm":
-                    containers[ref[0]] = int(o.get("/N", -1))
+                # Recognised by its shape too, so a disguised type does not hide a container.
+                if isinstance(o, pypdf.generic.StreamObject) and ("/First" in o or ("/Type" in o and o["/Type"] == "/ObjStm")):
+                    body, count = o.get_data(), int(o["/N"])
+                    head = [int(x) for x in body[:int(o["/First"])].split()]
+                    if len(head) != 2 * count:
+                        found.add("irregular structure")
+                    inside |= {(ref[0], i): number for i, number in enumerate(head[::2])}
+                    found |= PDF_RISKS & {"/" + unescape(x).decode("latin-1") for x in NAME.findall(body)}
             continue
         o = stack.pop()
         if isinstance(o, pypdf.generic.IndirectObject):
@@ -69,10 +76,10 @@ def pdf(data):
     direct = [(n, g, HEADER.match(data, at)) for g, table in reader.xref.items() for n, at in table.items() if n]
     starts = [m for n, g, m in direct if m and (int(m[1]), int(m[2])) == (n, g)]
     numbers = [n for n, _, _ in direct] + [n for n in reader.xref_objStm if n]
-    members = Counter(where[0] for n, where in reader.xref_objStm.items() if n)
-    if Notes.seen or len(starts) != len(direct) or len(set(numbers)) != len(numbers) or members != containers or {m.start() for m in OBJ.finditer(data)} != {m.end() for m in starts}:
+    indexed = {tuple(where): n for n, where in reader.xref_objStm.items() if n}
+    if Notes.seen or len(starts) != len(direct) or len(set(numbers)) != len(numbers) or indexed != inside or {m.start() for m in OBJ.finditer(data)} != {m.end() for m in starts}:
         found.add("irregular structure")
-    names = {"/" + unescape(n).decode("latin-1") for n in re.findall(rb"/([A-Za-z#][A-Za-z0-9#]{0,60})", data)}
+    names = {"/" + unescape(n).decode("latin-1") for n in NAME.findall(data)}
     return sorted(found | (names & {"/JavaScript", "/Launch", "/EmbeddedFile", "/EmbeddedFiles", "/RichMedia", "/XFA"}))
 
 
