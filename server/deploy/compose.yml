@@ -1,0 +1,47 @@
+# Run through deploy/deploy.sh, which creates .env next to this file.
+name: portfolio
+x-app: &app
+  build: { context: ../.., dockerfile: server/Dockerfile }
+  image: portfolio-server
+  env_file: .env
+  environment: { MEDIA_ROOT: /data/media, PRIVATE_ROOT: /data/private, CLAMAV_HOST: clamav }
+  volumes: [files:/data]
+  restart: unless-stopped
+  depends_on: { db: { condition: service_healthy } }
+services:
+  db:
+    image: postgres:17-alpine
+    env_file: .env
+    volumes: [pg:/var/lib/postgresql/data]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U portfolio"], interval: 5s, retries: 20 }
+  web:
+    <<: *app
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed_content && exec gunicorn config.wsgi -b 0.0.0.0:8000 -w 2 --threads 8 --timeout 600 --access-logfile -"
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"], interval: 10s, retries: 12 }
+  worker:
+    <<: *app
+    command: python manage.py worker
+    depends_on: { web: { condition: service_healthy } }
+  clamav:
+    image: clamav/clamav:stable
+    volumes: [clam:/var/lib/clamav]
+    restart: unless-stopped
+  caddy: # only for a server with its own domain: COMPOSE_PROFILES=domain
+    image: caddy:2-alpine
+    profiles: [domain]
+    env_file: .env
+    ports: ["80:80", "443:443"]
+    command: sh -c "caddy reverse-proxy --from $$API_HOST --to web:8000"
+    volumes: [caddy:/data]
+    restart: unless-stopped
+  backup:
+    image: postgres:17-alpine
+    env_file: .env
+    environment: { PGHOST: db }
+    volumes: [backups:/backups]
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    command: sh -c 'while true; do PGPASSWORD=$$POSTGRES_PASSWORD pg_dump -U portfolio portfolio | gzip > /backups/$$(date +%F).sql.gz; find /backups -mtime +14 -delete; sleep 86400; done'
+volumes: { pg: {}, files: {}, clam: {}, caddy: {}, backups: {} }

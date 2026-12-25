@@ -1,0 +1,207 @@
+import io
+import json
+import tempfile
+import zipfile
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django_otp.oath import totp
+from django_otp.plugins.otp_totp.models import TOTPDevice
+
+from . import net, scan
+from .models import BlockedAddress, Certificate, Download, DownloadRecord, Message, Visit
+
+PRIVATE = tempfile.mkdtemp()
+LIMITS = {"LOOKUP_IP": False, "TELEGRAM_TOKEN": "", "VIRUSTOTAL_KEY": "", "CLAMAV_HOST": "", "OLLAMA_URL": "", "PRIVATE_ROOT": PRIVATE, "CORS_ALLOWED_ORIGINS": ["http://localhost:5199"], "SECURE_SSL_REDIRECT": False}
+
+
+@override_settings(**LIMITS)
+class ContentTests(TestCase):
+    def test_api_matches_bundled_file_and_follows_edits(self):
+        call_command("seed_content", stdout=io.StringIO())
+        live = self.client.get("/api/content").json()
+        bundled = json.loads(open("../src/data/content.json", encoding="utf8").read())
+        self.assertEqual(live.keys(), bundled.keys())
+        for key in ("profile", "social", "focus", "skills", "certificates", "awards", "documents", "downloads", "posts"):
+            self.assertEqual(live[key], bundled[key], key)
+        Certificate.objects.create(title="New one", issuer="Issuer", order=1)
+        self.assertEqual(self.client.get("/api/content").json()["certificates"][0]["title"], "New one")
+
+
+@override_settings(**LIMITS)
+class MessageTests(TestCase):
+    form = {"name": "Visitor", "email": "a@example.com", "message": "Hello"}
+
+    def send(self, name=None, data=b"", **extra):
+        files = {"file": SimpleUploadedFile(name, data)} if name else {}
+        return self.client.post("/api/messages", {**self.form, **files, **extra}, HTTP_ORIGIN="http://localhost:5199")
+
+    def work(self, **checks):
+        with patch.object(net, "check_email", return_value="ok"), patch.object(scan, "clamav", return_value=checks.get("av", "clean")), patch("portfolio.management.commands.worker.telegram") as t:
+            call_command("worker", once=True)
+        return t
+
+    def test_message_is_stored_checked_and_alerted(self):
+        self.assertEqual(self.send().status_code, 201)
+        alert = self.work()
+        self.assertEqual(Message.objects.get().email_check, "ok")
+        self.assertIn("Visitor", alert.call_args_list[0][0][0])
+
+    def test_rejects_bad_input(self):
+        self.assertEqual(self.send(email="nope").status_code, 400)
+        self.assertEqual(self.send("run.exe", b"MZ").status_code, 400)
+        self.assertEqual(self.send("cv.pdf", b"MZ not a pdf").status_code, 400)
+        self.assertEqual(self.send("big.txt", b"a" * (5 * 1024 * 1024 + 1)).status_code, 413)
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_other_websites_cannot_post(self):
+        self.assertEqual(self.client.post("/api/messages", self.form, HTTP_ORIGIN="https://evil.example").status_code, 403)
+
+    def test_bot_trap_and_rate_limit(self):
+        self.send(website="spam")
+        self.assertEqual(Message.objects.count(), 0)
+        codes = [self.send().status_code for _ in range(6)]
+        self.assertEqual(codes, [201] * 5 + [429])
+
+    def test_file_verdicts(self):
+        doc = io.BytesIO()
+        with zipfile.ZipFile(doc, "w") as z:
+            z.writestr("word/vbaProject.bin", "x")
+        for name, data, av, want in [("a.pdf", b"%PDF-1.7 ok", "clean", "clean"), ("b.pdf", b"%PDF-1.7 /JavaScript", "clean", "suspicious"), ("c.docx", doc.getvalue(), "clean", "suspicious"), ("d.txt", b"text", "Eicar-Test", "dangerous"), ("e.txt", b"text", "not checked", "unverified")]:
+            Message.objects.all().delete()
+            self.assertEqual(self.send(name, data).status_code, 201, name)
+            self.work(av=av)
+            self.assertEqual(Message.objects.get().verdict, want, name)
+
+
+@override_settings(**LIMITS)
+class DownloadTests(TestCase):
+    def test_file_is_shared_counted_and_recorded(self):
+        item = Download.objects.create(title="Tool", file=SimpleUploadedFile("tool.zip", b"PK data"))
+        r = self.client.get(f"/get/{item.pk}")
+        self.assertEqual(b"".join(r.streaming_content), b"PK data")
+        self.assertIn('attachment; filename="tool.zip"', r["Content-Disposition"])
+        self.client.get(f"/get/{item.pk}")
+        item.refresh_from_db()
+        self.assertEqual((item.count, item.size, item.sha256), (1, 7, scan.fingerprint(b"PK data")))
+        call_command("worker", once=True)
+        self.assertTrue(DownloadRecord.objects.get().done)
+
+    def test_hidden_file_is_not_served(self):
+        item = Download.objects.create(title="Draft", file=SimpleUploadedFile("a.txt", b"x"), visible=False)
+        self.assertEqual(self.client.get(f"/get/{item.pk}").status_code, 404)
+
+
+@override_settings(**LIMITS)
+class TelegramTests(TestCase):
+    def test_token_is_encrypted_and_only_the_right_chat_is_linked(self):
+        from . import alerts
+        from .models import Telegram
+
+        t = Telegram.load()
+        t.set_token("123:secret")
+        t.code = "abc"
+        t.save()
+        self.assertNotIn("secret", Telegram.load().token)
+        self.assertEqual(Telegram.load().get_token(), "123:secret")
+        sent = []
+
+        def fake(token, method, **p):
+            if method == "getUpdates":
+                msg = lambda i, chat, text: {"update_id": i, "message": {"chat": {"id": chat, "type": "private"}, "text": text}}
+                return [msg(1, 666, "/start wrong"), msg(2, 42, "/start abc"), msg(3, 666, "/inbox"), msg(4, 42, "/status")]
+            sent.append(p["chat_id"])
+
+        with patch.object(alerts, "call", side_effect=fake):
+            alerts.poll()
+        t = Telegram.load()
+        self.assertEqual((t.chat, t.code, t.offset), ("42", "", 5))
+        self.assertEqual(set(sent), {"42"})
+        self.assertEqual(len(sent), 2)
+
+
+@override_settings(**LIMITS)
+class SecurityTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser("owner", "o@example.com", "a-long-test-passphrase")
+
+    def login(self):
+        r = self.client.post("/account/login/", {"login_view-current_step": "auth", "auth-username": "owner", "auth-password": "a-long-test-passphrase"})
+        device = TOTPDevice.objects.filter(user=self.user).first()
+        if device:
+            code = f"{totp(device.bin_key):06d}"
+            r = self.client.post("/account/login/", {"login_view-current_step": "token", "token-otp_token": code})
+        return r
+
+    def test_password_alone_does_not_open_the_panel(self):
+        self.login()
+        self.assertNotEqual(self.client.get("/panel/").status_code, 200)
+        self.assertRedirects(self.client.get("/enter/"), "/account/two_factor/setup/")
+        self.assertContains(self.client.get("/account/two_factor/setup/"), "Two-Factor")
+
+    def test_password_with_code_opens_the_panel(self):
+        TOTPDevice.objects.create(user=self.user, name="default", confirmed=True)
+        self.login()
+        for url in ("/panel/", "/panel/portfolio/message/", "/panel/portfolio/visit/", "/panel/portfolio/certificate/add/"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+        msg = Message.objects.create(ip="8.8.8.8", name="n", email="a@example.com", body="b", filename="x.txt", file=SimpleUploadedFile("x.txt", b"hi"), verdict="dangerous")
+        url = f"/panel/portfolio/message/{msg.pk}/file/"
+        self.assertEqual(self.client.get(url).status_code, 404)
+        Message.objects.update(verdict="clean")
+        self.assertIn("attachment", self.client.get(url)["Content-Disposition"])
+
+    def test_dashboard_follows_permissions(self):
+        from django.contrib.auth.models import Permission
+
+        Message.objects.create(ip="8.8.8.8", name="SecretSender", email="a@example.com", body="private words")
+        Visit.objects.create(ip="8.8.8.8", path="/", country="Germany")
+        self.user.is_superuser = False
+        self.user.save()
+        TOTPDevice.objects.create(user=self.user, name="default", confirmed=True)
+        self.login()
+        page = self.client.get("/panel/")
+        self.assertEqual(page.status_code, 200)
+        for hidden in ("SecretSender", "private words", "Germany", "Unread messages", "Visits, ", "Share a file"):
+            self.assertNotContains(page, hidden)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_message"))
+        page = self.client.get("/panel/")
+        self.assertContains(page, "SecretSender")
+        self.assertNotContains(page, "Germany")
+        self.user.is_superuser = True
+        self.user.save()
+        page = self.client.get("/panel/")
+        for shown in ("SecretSender", "Germany", "Share a file", "Background worker"):
+            self.assertContains(page, shown)
+
+    def test_staff_without_message_permission_cannot_download(self):
+        self.user.is_superuser = False
+        self.user.save()
+        TOTPDevice.objects.create(user=self.user, name="default", confirmed=True)
+        self.login()
+        self.assertEqual(self.client.get("/panel/").status_code, 200)
+        msg = Message.objects.create(ip="8.8.8.8", name="n", email="a@example.com", body="b", file=SimpleUploadedFile("x.txt", b"hi"), verdict="clean")
+        self.assertEqual(self.client.get(f"/panel/portfolio/message/{msg.pk}/file/").status_code, 403)
+
+    def test_attachment_is_closed_to_the_public(self):
+        msg = Message.objects.create(ip="8.8.8.8", name="n", email="a@example.com", body="b", file=SimpleUploadedFile("x.txt", b"hi"), verdict="clean")
+        self.assertEqual(self.client.get(f"/panel/portfolio/message/{msg.pk}/file/").status_code, 302)
+        self.assertEqual(self.client.get(f"/media/{msg.file.name}").status_code, 404)
+
+    def test_lockout_after_five_failures(self):
+        bad = {"login_view-current_step": "auth", "auth-username": "owner", "auth-password": "wrong"}
+        codes = [self.client.post("/account/login/", bad).status_code for _ in range(6)]
+        self.assertEqual(codes[-1], 429)
+
+    def test_probe_is_recorded_and_blocked_address_is_refused(self):
+        self.assertEqual(self.client.get("/wp-login.php").status_code, 404)
+        self.assertTrue(Visit.objects.get().probe)
+        BlockedAddress.objects.create(ip="127.0.0.1")
+        self.assertEqual(self.client.get("/api/content").status_code, 403)
+
+    def test_forwarded_header_is_ignored_without_a_proxy(self):
+        body = json.dumps({"path": "/", "downlink": 10})
+        self.client.post("/api/visit", body, content_type="text/plain", HTTP_X_FORWARDED_FOR="1.2.3.4")
+        self.assertEqual(Visit.objects.get().ip, "127.0.0.1")

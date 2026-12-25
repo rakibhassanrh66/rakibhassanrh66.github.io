@@ -1,0 +1,133 @@
+import json
+from datetime import timedelta
+from pathlib import PurePath
+
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db.models import F
+from django.http import FileResponse, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
+
+from . import models as m
+from .net import client_ip
+from .scan import fingerprint, type_problem
+
+
+def health(request):
+    m.Profile.objects.exists()
+    return HttpResponse("ok")
+
+
+@login_required
+def enter(request):
+    """After a password: on to the panel when a code was given, otherwise set up the authenticator first."""
+    return redirect("admin:index" if request.user.is_verified() else "two_factor:setup")
+
+
+def media(field):
+    return settings.API_URL + field.url if field else ""
+
+
+@require_GET
+def content(request):
+    """The whole site in the same shape as src/data/content.json."""
+    def rows(model, *fields):
+        return [{f: getattr(o, f) for f in fields} for o in model.objects.filter(visible=True)]
+
+    profile = m.Profile.objects.values("name", "role", "location", "email", "phone", "address", "tagline", "statement", "summary", "defend", "build").first()
+    if not profile:
+        return JsonResponse({"error": "No content yet. Run seed_content."}, status=503)
+    shown = lambda model: model.objects.filter(visible=True)
+    response = JsonResponse({
+        "profile": profile,
+        "social": rows(m.SocialLink, "name", "url"),
+        "focus": rows(m.Focus, "title", "text", "tools"),
+        "journey": rows(m.Stop, "when", "title", "note", "quote", "art"),
+        "projects": [{"id": f"p{p.id}", "mark": p.mark, "title": p.title, "kind": p.kind, "summary": p.summary, "detail": p.detail, "stack": p.stack, "links": p.links} for p in shown(m.Project)],
+        "skills": rows(m.SkillGroup, "group", "items"),
+        "certificates": [{"title": c.title, "issuer": c.issuer, "date": c.date, "text": c.text, "url": c.url, "image": media(c.image)} for c in shown(m.Certificate)],
+        "awards": rows(m.Award, "year", "title", "text"),
+        "posts": [{"title": p.title, "date": f"{p.date:%d %B %Y}", "body": p.body, "image": media(p.image), "url": p.url} for p in shown(m.Post)],
+        "downloads": [{"title": d.title, "text": d.text, "version": d.version, "date": f"{d.date:%d %B %Y}", "size": d.size, "sha256": d.sha256, "count": d.count, "url": f"{settings.API_URL}/get/{d.pk}"} for d in shown(m.Download)],
+        "documents": [{"label": d.label, "url": media(d.file) or d.link} for d in shown(m.Document)],
+    })
+    response["Cache-Control"] = "public, max-age=60"
+    return response
+
+
+def too_many(model, ip, limit, **window):
+    return model.objects.filter(ip=ip, created__gte=timezone.now() - timedelta(**window)).count() >= limit
+
+
+@require_GET
+def get_file(request, pk):
+    """Sends a shared file, counts it, and records the request for the panel."""
+    item = get_object_or_404(m.Download, pk=pk, visible=True)
+    ip = client_ip(request)
+    # One person refreshing or resuming within ten minutes counts once.
+    if not m.DownloadRecord.objects.filter(ip=ip, item=item, created__gte=timezone.now() - timedelta(minutes=10)).exists():
+        m.DownloadRecord.objects.create(ip=ip, item=item, agent=request.headers.get("User-Agent", "")[:400], referrer=request.headers.get("Referer", "")[:300])
+        m.Download.objects.filter(pk=pk).update(count=F("count") + 1)
+    response = FileResponse(item.file.open("rb"), as_attachment=True, filename=item.filename, content_type="application/octet-stream")
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+# The API uses no cookies, so there is no session for a forged request to abuse.
+@csrf_exempt
+@require_POST
+def receive_message(request):
+    if request.headers.get("Origin") not in settings.CORS_ALLOWED_ORIGINS:
+        return JsonResponse({"error": "Send messages from the website."}, status=403)
+    ip = client_ip(request)
+    if too_many(m.Message, ip, 5, hours=1):
+        return JsonResponse({"error": "Too many messages. Try again in an hour."}, status=429)
+    if request.POST.get("website"):  # hidden field that only bots fill in
+        return JsonResponse({"ok": True})
+    name, email, body = (request.POST.get(k, "").strip() for k in ("name", "email", "message"))
+    try:
+        validate_email(email)
+    except ValidationError:
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+    if not name or not body or len(name) > 120 or len(body) > 5000:
+        return JsonResponse({"error": "Fill in your name and a message of up to 5000 characters."}, status=400)
+    message = m.Message(ip=ip, name=name, email=email, body=body, agent=request.headers.get("User-Agent", "")[:400])
+    upload = request.FILES.get("file")
+    if upload:
+        if upload.size > settings.MAX_ATTACHMENT:
+            return JsonResponse({"error": "The file is larger than 5 MB."}, status=413)
+        data = upload.read()
+        problem = type_problem(upload.name, data[:4096])
+        if problem:
+            return JsonResponse({"error": problem}, status=400)
+        message.filename = PurePath(upload.name).name[-160:]
+        message.sha256, message.verdict = fingerprint(data), "waiting"
+        upload.seek(0)
+        message.file = upload
+    message.save()
+    return JsonResponse({"ok": True}, status=201)
+
+
+@csrf_exempt
+@require_POST
+def record_visit(request):
+    ip = client_ip(request)
+    if len(request.body) > 4000 or too_many(m.Visit, ip, 60, hours=1):
+        return HttpResponse(status=204)
+    try:
+        d = json.loads(request.body)
+        number = lambda k: float(d[k]) if isinstance(d.get(k), (int, float)) else None
+        text = lambda k, n: str(d.get(k) or "")[:n]
+        m.Visit.objects.create(
+            ip=ip, agent=request.headers.get("User-Agent", "")[:400], path=text("path", 200), referrer=text("referrer", 300),
+            screen=text("screen", 20), language=text("language", 20), timezone=text("timezone", 60), network=text("network", 10),
+            downlink=number("downlink"), rtt=number("rtt"),
+        )
+    except (ValueError, AttributeError):
+        return HttpResponse(status=400)
+    return HttpResponse(status=204)

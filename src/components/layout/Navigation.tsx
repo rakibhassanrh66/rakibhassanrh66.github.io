@@ -1,170 +1,118 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiSearch, FiMenu, FiX } from 'react-icons/fi';
-import ThemeToggle from '@/components/ui/ThemeToggle';
-import SearchBar from '@/components/ui/SearchBar';
-import CVDownload from '@/components/ui/CVDownload';
-import { useScrollPosition } from '@/hooks/useScrollPosition';
-import { useDeviceDetect } from '@/hooks/useDeviceDetect';
+import { useEffect, useRef, useState } from 'react';
+import { useContent } from '@/data/content';
+import { gsap, jumpTo, lockScroll, reducedMotion, useGSAP } from '@/lib/motion';
+import { Roll } from '@/components/ui/Btn';
+import { Contours, Monogram, ProjectMark } from '@/components/ui/Marks';
 
-interface NavProps {
-  isDark: boolean;
-  onToggleTheme: () => void;
-  activeSection: string;
-}
-
-const navLinks = [
-  { label: 'Home', href: '#hero' },
-  { label: 'About', href: '#about' },
-  { label: 'Projects', href: '#projects' },
-  { label: 'Contact', href: '#contact' },
+export const PAGES = [
+  { id: 'hero', label: 'Home' }, { id: 'about', label: 'About' }, { id: 'projects', label: 'Projects' },
+  { id: 'skills', label: 'Skills' }, { id: 'certificates', label: 'Certificates' }, { id: 'contact', label: 'Contact' },
 ];
+const TILES = ['portrait', 'network', 'radar', 'mask'];
 
-export default function Navigation({ isDark, onToggleTheme, activeSection }: NavProps) {
-  const { scrollDirection, isAtTop } = useScrollPosition();
-  const { deviceType } = useDeviceDetect();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isMobile = deviceType === 'mobile';
+interface Props { isDark: boolean; onToggleTheme: () => void; active: string; tone: string; onTravel: (id: string) => void }
 
-  // Auto-hide logic
-  const shouldHide = !isAtTop && scrollDirection === 'down' && !mobileMenuOpen;
-  const navBg = isAtTop
-    ? 'bg-transparent'
-    : 'bg-[var(--nav-bg)] backdrop-blur-xl border-b border-[var(--nav-border)]';
+export default function Navigation({ isDark, onToggleTheme, active, tone, onTravel }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<gsap.core.Timeline | null>(null);
+  const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState(-1);
+  const search = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState('');
+  const { projects, skills, certificates, social, documents, posts, downloads } = useContent();
+  const pages = posts.length || downloads.length ? [...PAGES.slice(0, -1), { id: 'updates', label: 'Updates' }, ...PAGES.slice(-1)] : PAGES;
+  const index = [
+    ...pages.map((p) => ({ kind: 'Section', label: p.label, to: p.id })),
+    ...projects.map((p) => ({ kind: 'Project', label: p.title, to: 'projects' })),
+    ...skills.flatMap((s) => s.items.map((label) => ({ kind: 'Skill', label, to: 'skills' }))),
+    ...downloads.map((d) => ({ kind: 'Download', label: d.title, to: 'updates' })),
+    ...posts.map((p) => ({ kind: 'Post', label: p.title, to: 'updates' })),
+    ...certificates.map((c) => ({ kind: 'Certificate', label: c.title, to: 'certificates' })),
+  ];
 
-  // Keyboard shortcut
+  const { contextSafe } = useGSAP(() => {
+    const full = 'ellipse(130% 110% at 50% 20%)';
+    menu.current = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
+      .set('.menu', { visibility: 'visible' })
+      .fromTo('.menu', { clipPath: 'ellipse(130% 0% at 50% 0%)' }, { clipPath: full, duration: 0.8 }, 0)
+      .fromTo('.tile', { clipPath: 'ellipse(120% 0% at 50% 0%)', y: 25 }, { clipPath: full, y: 0, duration: 0.8, stagger: 0.06 }, 0.15)
+      .fromTo('.menu-links a', { clipPath: 'ellipse(30% 0% at 50% 0%)', y: 20 }, { clipPath: full, y: 0, duration: 0.6, stagger: 0.07, ease: 'back.out(1.2)' }, 0.3)
+      .fromTo('.menu-strike path', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5 }, 0.8);
+  }, { scope: root });
+
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-      if (e.key === 'Escape') {
-        setSearchOpen(false);
-      }
+    lockScroll(open);
+    const t = menu.current!;
+    if (reducedMotion()) t.progress(open ? 1 : 0).pause();
+    else if (open) t.timeScale(1).play();
+    else t.timeScale(1.7).reverse();
+  }, [open]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(false); search.current?.showModal(); }
+      if (e.key === 'Escape') setOpen(false);
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
   }, []);
 
+  const drift = contextSafe((e: React.MouseEvent) => {
+    if (reducedMotion()) return;
+    const y = (e.clientY / innerHeight - 0.5) * 10;
+    gsap.to('.tiles > :nth-child(odd)', { yPercent: -y, duration: 1.6, ease: 'power2.out', overwrite: 'auto' });
+    gsap.to('.tiles > :nth-child(even)', { yPercent: y, duration: 1.6, ease: 'power2.out', overwrite: 'auto' });
+  });
+
+  const hits = index.filter((r) => r.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8);
+  const pick = (to: string) => { search.current?.close(); setQuery(''); jumpTo(to); };
+
   return (
-    <>
-      <motion.nav
-        className={`fixed left-0 right-0 top-0 z-50 transition-colors duration-500 ${navBg}`}
-        animate={{ y: shouldHide ? -100 : 0 }}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-          {/* Logo */}
-          <motion.a
-            href="#hero"
-            className="flex items-center gap-2"
-            whileHover={{ scale: 1.02 }}
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-neon-cyan to-electric-purple">
-              <span className="text-sm font-bold text-white font-[Orbitron]">RH</span>
-            </div>
-            <span className="hidden text-sm font-semibold text-[var(--text-primary)] sm:block font-[Orbitron] tracking-wider">
-              RAKIB<span className="text-neon-cyan">.dev</span>
-            </span>
-          </motion.a>
-
-          {/* Desktop Nav */}
-          {!isMobile && (
-            <div className="hidden items-center gap-1 md:flex">
-              {navLinks.map((link) => (
-                <motion.a
-                  key={link.href}
-                  href={link.href}
-                  className={`relative rounded-full px-4 py-2 text-sm transition-colors ${
-                    activeSection === link.href.slice(1)
-                      ? 'text-neon-cyan'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  {link.label}
-                  {activeSection === link.href.slice(1) && (
-                    <motion.div
-                      className="absolute inset-0 rounded-full bg-neon-cyan/10 border border-neon-cyan/20"
-                      layoutId="activeNav"
-                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                </motion.a>
-              ))}
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center gap-2">
-            <motion.button
-              onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-2 rounded-full border border-[var(--card-border)] bg-[var(--card-bg)] px-3 py-2 text-xs text-[var(--text-muted)] backdrop-blur-md transition-colors hover:text-[var(--text-primary)]"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              aria-label="Search (⌘K)"
-            >
-              <FiSearch className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden rounded border border-[var(--card-border)] px-1.5 py-0.5 text-[10px] lg:inline">
-                ⌘K
-              </kbd>
-            </motion.button>
-
-            <ThemeToggle isDark={isDark} onToggle={onToggleTheme} />
-
-            {isMobile && (
-              <motion.button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--card-border)] bg-[var(--card-bg)] text-[var(--text-secondary)] backdrop-blur-md"
-                whileTap={{ scale: 0.9 }}
-              >
-                {mobileMenuOpen ? <FiX className="h-5 w-5" /> : <FiMenu className="h-5 w-5" />}
-              </motion.button>
-            )}
-
-            {!isMobile && <CVDownload variant="inline" />}
-          </div>
+    <div ref={root}>
+      <header className="nav" data-tone={open ? 'dark' : tone}>
+        <a className="wordmark" href="#hero" aria-label="Rakib Hassan, home"><span className="serif">Rakib</span><span>Hassan</span></a>
+        <a className="nav-mark" href="#hero" tabIndex={-1} aria-hidden="true"><Monogram /></a>
+        <div className="nav-end">
+          <button type="button" className="square" onClick={() => search.current?.showModal()} aria-label="Search (Ctrl K)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.500" /><path d="m13.200 13.200 4 4" /></svg>
+          </button>
+          <button type="button" className="square theme" onClick={onToggleTheme} aria-label={isDark ? 'Use light theme' : 'Use dark theme'}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.500" /><path className="half" d="M10 3.500a6.500 6.500 0 0 1 0 13z" /></svg>
+          </button>
+          <details className="docs"><summary className="btn">CV</summary><ul>{documents.map((d) => <li key={d.url}><a href={d.url} download>{d.label}</a></li>)}</ul></details>
+          <button type="button" className={`square ham ${open ? 'is-open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'}><i /><i /></button>
         </div>
+      </header>
 
-        {/* Mobile Menu */}
-        <AnimatePresence>
-          {mobileMenuOpen && isMobile && (
-            <motion.div
-              className="border-t border-[var(--divider)] bg-[var(--mobile-menu-bg)] px-4 py-4 backdrop-blur-xl"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-            >
-              <div className="flex flex-col gap-2">
-                {navLinks.map((link) => (
-                  <motion.a
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`rounded-xl px-4 py-3 text-sm transition-colors ${
-                      activeSection === link.href.slice(1)
-                        ? 'bg-neon-cyan/10 text-neon-cyan'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--card-bg)] hover:text-[var(--text-primary)]'
-                    }`}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    {link.label}
-                  </motion.a>
-                ))}
-                <div className="mt-2 pt-2 border-t border-[var(--divider)]">
-                  <CVDownload variant="button" className="w-full justify-center" />
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.nav>
+      <div id="menu" className="menu" inert={!open} onMouseMove={drift} data-lenis-prevent>
+        <Contours />
+        <div className="tiles" aria-hidden="true">
+          {TILES.map((t, i) => (
+            <div key={t}><div className={`tile ${hover === i ? 'is-hot' : ''}`}>
+              {t === 'portrait' ? <img src="/images/coat.webp" alt="" /> : t === 'mask' ? <img className="contain" src="/images/masked.webp" alt="" /> : <ProjectMark id={t} />}
+            </div></div>
+          ))}
+        </div>
+        <nav className="menu-links" aria-label="Main">
+          {pages.map((p, i) => (
+            <a key={p.id} href={`#${p.id}`} className={active === p.id ? 'is-current' : ''} aria-current={active === p.id ? 'location' : undefined}
+              onMouseEnter={() => setHover(i % 4)} onMouseLeave={() => setHover(-1)}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(false); onTravel(p.id); }}>
+              {p.label}
+              {active === p.id && <svg className="menu-strike" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d="M2 12C40 4 70 16 104 9s62 5 94-2" /></svg>}
+            </a>
+          ))}
+        </nav>
+        <div className="menu-social">{social.map((s) => <a key={s.name} href={s.url}><Roll text={s.name} /></a>)}</div>
+      </div>
 
-      <SearchBar isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
-    </>
+      <dialog ref={search} className="search" aria-label="Search" onClick={(e) => e.target === search.current && search.current.close()}>
+        <form onSubmit={(e) => { e.preventDefault(); if (hits[0]) pick(hits[0].to); }}>
+          <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects, skills, sections" aria-label="Search projects, skills, sections" />
+          <ul>{hits.map((r) => <li key={r.kind + r.label}><button type="button" onClick={() => pick(r.to)}><span>{r.label}</span><small>{r.kind}</small></button></li>)}</ul>
+          {!hits.length && <p>Nothing matches “{query}”.</p>}
+        </form>
+      </dialog>
+    </div>
   );
 }

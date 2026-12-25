@@ -1,0 +1,4 @@
+<div class="actions"><button type="submit" class="btn">{% if wizard.steps.current == 'auth' or wizard.steps.current == 'welcome' or wizard.steps.current == 'method' %}Continue{% else %}Confirm{% endif %}</button>
+{% if wizard.steps.prev %}<button name="wizard_goto_step" type="submit" value="{{ wizard.steps.prev }}" class="btn quiet" formnovalidate>Back</button>{% endif %}
+{% if user.is_authenticated %}{% if user.is_verified %}<a class="btn quiet" href="{% url 'admin:index' %}">Cancel</a>{% else %}<button type="submit" class="btn quiet" formaction="{% url 'admin:logout' %}" formnovalidate>Cancel and log out</button>{% endif %}
+{% elif wizard.steps.prev %}<a class="btn quiet" href="{% url 'two_factor:login' %}">Start again</a>{% endif %}</div>

@@ -1,0 +1,3 @@
+{% load static %}<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{% block title %}Panel{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'portfolio/panel.css' %}"><script src="{% static 'portfolio/panel.js' %}" defer></script>{% block extra_media %}{% endblock %}</head>
+<body class="gate"><main class="glass"><p class="brand">RAKIB<b>//</b>PANEL</p>{% block content_wrapper %}{% block content %}{% endblock %}{% endblock %}</main></body></html>

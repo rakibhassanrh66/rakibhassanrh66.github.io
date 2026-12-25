@@ -1,0 +1,8 @@
+{% load panel %}<nav class="sticky dock" id="nav-sidebar" aria-label="Panel">
+  <a class="to home" href="{% url 'admin:index' %}"{% if request.path == '/panel/' %} aria-current="page"{% endif %}>{% icon "Home" %}<span>Overview</span></a>
+  {% include "admin/app_list.html" with app_list=available_apps %}
+  {% if user.is_superuser %}<div class="module group"><h2>Alerts</h2><div class="row"><a class="to" href="{% url 'admin:telegram' %}"{% if 'telegram' in request.path %} aria-current="page"{% endif %}>{% icon "Telegram" %}<span>Telegram</span></a></div></div>{% endif %}
+  <div class="module group phone"><h2>Account</h2><a class="to" href="{{ site_url|default:'/' }}">Website</a><a class="to" href="{% url 'two_factor:profile' %}">Security</a><a class="to" href="{% url 'admin:password_change' %}">Password</a>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="button quiet" type="submit">Log out</button></form></div>
+  <input id="nav-filter" hidden>{# Django's own sidebar script expects this field #}
+</nav>

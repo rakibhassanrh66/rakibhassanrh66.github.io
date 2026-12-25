@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}{% load panel %}
+{% block content %}<div class="telegram">
+{% if connected %}
+  <section class="glass"><h2>Connected to @{{ t.bot|default:"your bot" }}</h2><p>Send these to the bot in Telegram: <code>/inbox</code> <code>/visits</code> <code>/status</code></p>
+    <form method="post">{% csrf_token %}<button class="button" name="action" value="test">Send a test</button> <button class="button quiet" name="action" value="disconnect">Disconnect</button></form></section>
+  <section class="glass"><h2>Tell me about</h2><form method="post">{% csrf_token %}{% for name, label, on in events %}<label class="switch"><input type="checkbox" name="{{ name }}"{% if on %} checked{% endif %}><i></i>{{ label }}</label>{% endfor %}<button class="button" name="action" value="events">Save choices</button></form></section>
+{% elif t.code %}
+  <section class="glass"><h2>Now say hello to @{{ t.bot }}</h2><p>Open the bot and press Start. This links your own chat, so nobody else can read your alerts.</p>
+    <p><a class="button" href="https://t.me/{{ t.bot }}?start={{ t.code }}" target="_blank" rel="noreferrer">Open @{{ t.bot }}</a></p><p>Or send it this text: <code>/start {{ t.code }}</code></p>
+    <p>Then wait about 10 seconds and refresh this page.</p><form method="post">{% csrf_token %}<button class="button quiet" name="action" value="disconnect">Cancel</button></form></section>
+{% else %}
+  <section class="glass"><h2>Connect your bot</h2><ol><li>In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> and send <code>/newbot</code>.</li><li>Choose a name. BotFather gives you a token.</li><li>Paste the token here. It is stored encrypted.</li></ol>
+    <form method="post" autocomplete="off">{% csrf_token %}<label for="token">Bot token</label><input id="token" type="password" name="token" required autocomplete="off"><button class="button" name="action" value="connect">Connect</button></form></section>
+{% endif %}</div>{% endblock %}

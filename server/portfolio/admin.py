@@ -1,0 +1,100 @@
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
+from django.urls import path, reverse
+from django.utils.html import format_html
+
+from . import models as m
+
+
+@admin.register(m.Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return not m.Profile.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(m.SocialLink, m.Focus, m.Stop, m.Project, m.SkillGroup, m.Certificate, m.Award, m.Post, m.Document)
+class EntryAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "order", "visible")
+    list_editable = ("order", "visible")
+    save_on_top = True
+
+
+@admin.register(m.Download)
+class DownloadAdmin(EntryAdmin):
+    list_display = ("title", "version", "count", "date", "visible")
+    list_editable = ("visible",)
+    readonly_fields = ("filename", "size", "sha256", "count")
+
+
+@admin.action(description="Block these addresses")
+def block(modeladmin, request, queryset):
+    for ip in set(queryset.values_list("ip", flat=True)):
+        m.BlockedAddress.objects.get_or_create(ip=ip, defaults={"reason": f"Blocked from {modeladmin.opts.verbose_name}"})
+    messages.success(request, "Addresses blocked.")
+
+
+class RecordAdmin(admin.ModelAdmin):
+    actions = [block]
+    date_hierarchy = "created"
+
+    def has_add_permission(self, request):
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields if f.name not in ("read", "file", "done")]
+
+
+@admin.register(m.Message)
+class MessageAdmin(RecordAdmin):
+    list_display = ("name", "email", "email_check", "country", "masked", "attachment", "verdict", "created", "read")
+    list_filter = ("read", "verdict", "masked")
+    search_fields = ("name", "email", "body", "ip")
+    exclude = ("file",)
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*super().get_readonly_fields(request, obj), "attachment"]
+
+    def get_urls(self):
+        return [path("<int:pk>/file/", self.admin_site.admin_view(self.download), name="message_file"), *super().get_urls()]
+
+    @admin.display(description="attachment")
+    def attachment(self, obj):
+        if not obj.file:
+            return "none"
+        if obj.verdict in ("waiting", "dangerous"):
+            return f"{obj.filename} (locked: {obj.verdict})"
+        return format_html('<a href="{}">{}</a>', reverse("admin:message_file", args=[obj.pk]), obj.filename)
+
+    def download(self, request, pk):
+        obj = get_object_or_404(m.Message, pk=pk)
+        if not self.has_view_permission(request, obj):
+            raise PermissionDenied
+        if not obj.file or obj.verdict in ("waiting", "dangerous"):
+            raise Http404
+        response = FileResponse(obj.file.open("rb"), as_attachment=True, filename=obj.filename, content_type="application/octet-stream")
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+@admin.register(m.Visit)
+class VisitAdmin(RecordAdmin):
+    list_display = ("created", "ip", "country", "city", "provider", "masked", "path", "screen", "network", "downlink", "probe")
+    list_filter = ("probe", "masked", "country", "network")
+    search_fields = ("ip", "city", "provider", "agent", "path")
+
+
+@admin.register(m.DownloadRecord)
+class DownloadRecordAdmin(RecordAdmin):
+    list_display = ("created", "item", "ip", "country", "city", "provider", "masked", "agent")
+    list_filter = ("item", "masked", "country")
+    search_fields = ("ip", "city", "provider", "agent", "item__title")
+
+
+@admin.register(m.BlockedAddress)
+class BlockedAdmin(admin.ModelAdmin):
+    list_display = ("ip", "reason", "created")

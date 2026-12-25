@@ -1,0 +1,14 @@
+Django>=5.2,<6.1
+django-two-factor-auth
+qrcode
+django-axes
+django-cors-headers
+argon2-cffi
+Pillow
+psycopg[binary]
+dj-database-url
+dnspython
+requests
+gunicorn
+whitenoise
+cryptography

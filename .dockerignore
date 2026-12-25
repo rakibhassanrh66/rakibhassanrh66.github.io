@@ -1,0 +1,9 @@
+node_modules
+.git
+dist
+server/data
+server/static
+server/local.sqlite3
+server/deploy/.env
+**/__pycache__
+server/.venv

@@ -1,0 +1,414 @@
+{
+ "profile": {
+  "name": "Rakib Hassan",
+  "role": "Cyber and System Security Engineer",
+  "location": "Dhaka, Bangladesh",
+  "email": "rakibhassan.rh66@gmail.com",
+  "phone": "+880 1643537724",
+  "address": "Mirpur 10, Dhaka, Bangladesh",
+  "tagline": "Watching systems. Hardening infrastructure. Automating the rest.",
+  "statement": "I *secure* servers, networks and data, and build the *systems* that keep them running.",
+  "summary": "Computer Science graduate working as a Cyber Security Intern in the Systems Unit at Grameen Communications. I work across Linux and Windows Server administration, virtualisation, SIEM monitoring, network labs, data centre planning, Microsoft 365, AI OCR and full-stack software. I solve problems step by step, document the work and verify the result.",
+  "defend": "Port and exposure review, SIEM monitoring, access control and Linux hardening.",
+  "build": "Secure platforms, admin panels, automation and OCR pipelines."
+ },
+ "social": [
+  {
+   "name": "GitHub",
+   "url": "https://github.com/rakibhassanrh66"
+  },
+  {
+   "name": "LinkedIn",
+   "url": "https://www.linkedin.com/in/rakibhassan66"
+  },
+  {
+   "name": "Email",
+   "url": "mailto:rakibhassan.rh66@gmail.com"
+  }
+ ],
+ "focus": [
+  {
+   "title": "Security monitoring",
+   "text": "Review open ports and exposed services, then follow the evidence through SIEM dashboards and alert rules.",
+   "tools": [
+    "Splunk",
+    "OpenSearch",
+    "Nmap"
+   ]
+  },
+  {
+   "title": "Data centre",
+   "text": "Racks, cabling, device setup and network fabric planning for a modern, segmented data centre.",
+   "tools": [
+    "EVPN/VXLAN",
+    "GNS3",
+    "EVE-NG"
+   ]
+  },
+  {
+   "title": "Linux and private cloud",
+   "text": "Red Hat family servers, virtual machines and private cloud platforms, locked down to least privilege.",
+   "tools": [
+    "RHEL",
+    "KVM",
+    "OpenStack",
+    "OpenShift"
+   ]
+  },
+  {
+   "title": "AI and OCR",
+   "text": "Test and tune OCR models that read data books and fill structured forms without manual typing.",
+   "tools": [
+    "Python",
+    "OpenCV",
+    "OCR"
+   ]
+  },
+  {
+   "title": "Internal platforms",
+   "text": "Hiring management, IT administration and internal tools with role-based access.",
+   "tools": [
+    "Django",
+    "FastAPI",
+    "PostgreSQL"
+   ]
+  },
+  {
+   "title": "Microsoft 365",
+   "text": "User, mail and device administration, joined to automated email workflows with human approval.",
+   "tools": [
+    "Admin centre",
+    "n8n",
+    "Supabase"
+   ]
+  }
+ ],
+ "journey": [
+  {
+   "when": "2014 - 2018",
+   "title": "Bangladesh Tea Research Institute High School",
+   "note": "Secondary School Certificate, Science. GPA 5.00 out of 5.00.",
+   "art": "network"
+  },
+  {
+   "when": "2018 - 2020",
+   "title": "BAF Shaheen College, Kurmitola",
+   "note": "Higher Secondary Certificate, Science. GPA 5.00 out of 5.00. College Prefect and President of the English Debate Club.",
+   "art": ""
+  },
+  {
+   "when": "",
+   "title": "",
+   "note": "",
+   "quote": "Cycled through all 64 districts of Bangladesh.",
+   "art": ""
+  },
+  {
+   "when": "2022 - 2026",
+   "title": "Daffodil International University",
+   "note": "BSc in Computer Science and Engineering. Capstone: AFOS, a university services platform with 30 feature modules, built alone.",
+   "art": "jacket"
+  },
+  {
+   "when": "Contract",
+   "title": "IT and Network Support, ASHA NGO",
+   "note": "Configured DHCP and supported survey systems on field devices in rural locations.",
+   "art": "grid"
+  },
+  {
+   "when": "Aviation",
+   "title": "Executive Airport Officer, US-Bangla Airlines",
+   "note": "Passenger operations in a regulated environment with strict procedures.",
+   "art": ""
+  },
+  {
+   "when": "",
+   "title": "",
+   "note": "",
+   "quote": "2nd place, SPARK Startup Competition 2025, with Team Farmex.",
+   "art": ""
+  },
+  {
+   "when": "November 2026 - now",
+   "title": "Cyber Security Intern, Grameen Communications",
+   "note": "Systems Unit: SIEM monitoring, Linux and KVM, data centre planning, Microsoft 365 and AI OCR testing.",
+   "art": "mask"
+  }
+ ],
+ "projects": [
+  {
+   "id": "afos",
+   "mark": "grid",
+   "title": "AFOS",
+   "kind": "Platform",
+   "summary": "University services platform for Android and web, designed, built and shipped alone.",
+   "detail": "All Facilities One System covers chat, bus tracking, exam seating, hall operations, SOS dispatch and a digital student ID. It has 30 feature modules, 70 screens, 80 PostgreSQL tables and about 250 row-level security policies. The digital ID is a rotating signed QR code checked against the database.",
+   "stack": [
+    "Flutter",
+    "Supabase",
+    "PostgreSQL RLS",
+    "GitHub Actions"
+   ],
+   "links": [
+    {
+     "label": "Live site",
+     "url": "https://diu-afos.vercel.app"
+    },
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/AFOS"
+    }
+   ]
+  },
+  {
+   "id": "srown",
+   "mark": "network",
+   "title": "SROWN Commerce",
+   "kind": "Platform",
+   "summary": "Storefront, admin panel and self-hosted backend on one hardened server.",
+   "detail": "A full-stack commerce platform with least-privilege services, two-factor admin login, signed container images, credential rotation and health monitoring. Unit and end-to-end tests run in GitHub Actions. Walkthrough available on request.",
+   "stack": [
+    "Next.js",
+    "Docker Compose",
+    "NATS",
+    "PostgreSQL"
+   ],
+   "links": []
+  },
+  {
+   "id": "airport",
+   "mark": "gates",
+   "title": "Airport Entrance System",
+   "kind": "Backend",
+   "summary": "A 2023 desktop system, rebuilt in 2026 as a containerised API.",
+   "detail": "58 endpoints and 29 tables cover flights, seats, gates, baggage, immigration and crew. PostgreSQL itself blocks double booking of seats, gates and crew. 152 automated tests run against a real database.",
+   "stack": [
+    "FastAPI",
+    "PostgreSQL 16",
+    "SQLAlchemy 2",
+    "Docker"
+   ],
+   "links": [
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/Airport-Entrance-Management-System"
+    }
+   ]
+  },
+  {
+   "id": "alpr",
+   "mark": "detect",
+   "title": "Bangladesh ALPR",
+   "kind": "AI",
+   "summary": "Plate detection and segmentation for Bangladeshi vehicles.",
+   "detail": "Dataset preparation, exploratory analysis, preprocessing, plate detection and segmentation for Bangladeshi number plates.",
+   "stack": [
+    "Python",
+    "OpenCV",
+    "YOLOv8",
+    "DeepLabV3"
+   ],
+   "links": [
+    {
+     "label": "Source",
+     "url": "https://github.com/rakibhassanrh66/Vehicle-Detector-AI"
+    }
+   ]
+  },
+  {
+   "id": "accessx",
+   "mark": "radar",
+   "title": "AccessX Lab",
+   "kind": "Security",
+   "summary": "Isolated lab for studying client-server traffic and reconnaissance.",
+   "detail": "A controlled lab for request handling, network reconnaissance, logging and process control. It runs only in authorised test environments.",
+   "stack": [
+    "Linux",
+    "Python",
+    "PHP",
+    "Shell"
+   ],
+   "links": []
+  },
+  {
+   "id": "deforestation",
+   "mark": "cells",
+   "title": "Deforestation Analysis",
+   "kind": "Data",
+   "summary": "25 years of forest change in Bangladesh, seen from satellites.",
+   "detail": "Landsat imagery processed with Google Earth Engine to track forest change over 25 years, with outputs ready for dashboards and reports.",
+   "stack": [
+    "Python",
+    "Google Earth Engine",
+    "Landsat"
+   ],
+   "links": []
+  }
+ ],
+ "skills": [
+  {
+   "group": "Security",
+   "items": [
+    "SIEM: Splunk, OpenSearch",
+    "Access control and RBAC",
+    "Vulnerability assessment",
+    "Zero Trust segmentation",
+    "SSH and shell hardening",
+    "PostgreSQL row-level security"
+   ]
+  },
+  {
+   "group": "Systems",
+   "items": [
+    "RHEL, Rocky Linux, Ubuntu",
+    "Windows Server",
+    "KVM virtualisation",
+    "Docker and Compose",
+    "Microsoft 365 admin",
+    "Bash scripting"
+   ]
+  },
+  {
+   "group": "Network and cloud",
+   "items": [
+    "GNS3 and EVE-NG",
+    "EVPN/VXLAN planning",
+    "OpenStack and OpenShift",
+    "Cloudflare and OCI",
+    "Kubernetes concepts",
+    "Troubleshooting"
+   ]
+  },
+  {
+   "group": "Software",
+   "items": [
+    "Python, FastAPI, Django",
+    "TypeScript, Next.js, React",
+    "Flutter and Dart",
+    "PostgreSQL, MySQL, Supabase",
+    "REST APIs and NATS",
+    "pytest, Vitest, Playwright"
+   ]
+  },
+  {
+   "group": "AI and automation",
+   "items": [
+    "AI OCR testing",
+    "YOLOv8 and OpenCV",
+    "n8n workflows",
+    "GitHub Actions CI/CD",
+    "Google Earth Engine"
+   ]
+  },
+  {
+   "group": "Spoken",
+   "items": [
+    "Bangla, native",
+    "English, native",
+    "Russian, basic"
+   ]
+  }
+ ],
+ "certificates": [
+  {
+   "title": "Network and System Security, Level 4",
+   "issuer": "National Skills Development Authority (NSDA)",
+   "date": "",
+   "text": "National Skills Certificate. 11 competency units, including OS administration, malware analysis, vulnerability assessment and IT ethics.",
+   "url": "",
+   "image": ""
+  },
+  {
+   "title": "Cyber Security V1",
+   "issuer": "ICT Division, Government of Bangladesh",
+   "date": "",
+   "text": "Online course completed under the DIKKHA project.",
+   "url": "",
+   "image": ""
+  },
+  {
+   "title": "Network Defense",
+   "issuer": "Cisco Networking Academy",
+   "date": "September 2024",
+   "text": "Network defence techniques, access control and security operations.",
+   "url": "",
+   "image": ""
+  },
+  {
+   "title": "Introduction to Cybersecurity",
+   "issuer": "Cisco Networking Academy",
+   "date": "September 2024",
+   "text": "Core security concepts, threats and protocols.",
+   "url": "",
+   "image": ""
+  },
+  {
+   "title": "Cybersecurity Foundations",
+   "issuer": "LinkedIn Learning",
+   "date": "March 2025",
+   "text": "Core principles and defensive strategy.",
+   "url": "",
+   "image": ""
+  },
+  {
+   "title": "Cybersecurity Awareness: Terminology",
+   "issuer": "LinkedIn Learning",
+   "date": "March 2025",
+   "text": "Security awareness and industry terms.",
+   "url": "",
+   "image": ""
+  },
+  {
+   "title": "The Cybersecurity Threat Landscape",
+   "issuer": "LinkedIn Learning",
+   "date": "February 2025",
+   "text": "Threat and vulnerability management.",
+   "url": "",
+   "image": ""
+  }
+ ],
+ "awards": [
+  {
+   "year": "2026",
+   "title": "Build with Codex Workshop and Competition",
+   "text": "Selected participant. GeeksforGeeks and OpenAI."
+  },
+  {
+   "year": "2026",
+   "title": "Open Doors Russian Scholarship",
+   "text": "Stage 2 qualifier, Computer and Data Science track."
+  },
+  {
+   "year": "2025",
+   "title": "SPARK Startup Competition",
+   "text": "2nd place with Team Farmex."
+  },
+  {
+   "year": "2023 - now",
+   "title": "Parrot Security OS",
+   "text": "Community contributor for the Asia region."
+  },
+  {
+   "year": "2023, 2024",
+   "title": "Dhaka Marathon",
+   "text": "Team leader, volunteer operations."
+  },
+  {
+   "year": "2017",
+   "title": "i-Gen Internet Junior",
+   "text": "Regional achiever, Sylhet. Grameenphone."
+  }
+ ],
+ "posts": [],
+ "documents": [
+  {
+   "label": "Full CV",
+   "url": "/Rakib_Hassan_CV.pdf"
+  },
+  {
+   "label": "One-page resume",
+   "url": "/Rakib_Hassan_Resume.pdf"
+  }
+ ],
+ "downloads": []
+}

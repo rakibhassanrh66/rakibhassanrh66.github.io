@@ -1,0 +1,5 @@
+{% load panel %}{% for app in app_list %}<div class="module group"><h2>{{ app.name }}</h2>
+{% for model in app.models %}<div class="row{% if model.admin_url and model.admin_url in request.path|urlencode %} here{% endif %}">
+  <a class="to" href="{{ model.admin_url }}"{% if model.admin_url in request.path|urlencode %} aria-current="page"{% endif %}>{% icon model.object_name %}<span>{{ model.name }}</span></a>
+  {% if model.add_url %}<a class="add" href="{{ model.add_url }}" aria-label="Add {{ model.name }}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></a>{% endif %}</div>{% endfor %}</div>
+{% endfor %}
