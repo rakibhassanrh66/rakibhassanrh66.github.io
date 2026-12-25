@@ -24,7 +24,13 @@ class TelegramError(Exception):
 
 def call(token, method, timeout=10, **params):
     try:
-        r = requests.post(f"https://api.telegram.org/bot{token}/{method}", json=params, timeout=timeout)
+        for last in (False, True):  # a dropped connection gets one more try
+            try:
+                r = requests.post(f"https://api.telegram.org/bot{token}/{method}", json=params, timeout=timeout)
+                break
+            except requests.ConnectionError:
+                if last:
+                    raise
         data = r.json()
     except (requests.RequestException, ValueError) as e:
         raise TelegramError(f"Telegram could not be reached ({type(e).__name__}).") from None
