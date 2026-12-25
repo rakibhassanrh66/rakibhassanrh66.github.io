@@ -51,6 +51,7 @@ def handle_message(msg):
         vt = attempt("VirusTotal", lambda: scan.virustotal(msg.sha256), "not checked")
         msg.verdict = scan.verdict(av, vt, active)
         msg.report = f"ClamAV: {av}. VirusTotal: {vt}. Active content: {', '.join(active) or 'none'}."[:300]
+        msg.save(update_fields=["verdict", "report"])  # kept even if a later step fails
     msg.summary = attempt("AI summary", lambda: summarise(msg.body), "")
     msg.done = True
     msg.save()
@@ -85,8 +86,8 @@ def guarded(handler, row):
     except Exception:
         log.exception("Could not process %s %s", type(row).__name__, row.pk)
         failed = {"done": True}
-        if isinstance(row, Message) and row.file:
-            failed |= {"verdict": "suspicious", "report": "The checks failed. Treat this file as unsafe."}
+        if isinstance(row, Message) and row.verdict == "waiting":  # stays locked
+            failed |= {"verdict": "failed", "report": "The checks failed, so this file stays locked."}
         type(row).objects.filter(pk=row.pk).update(**failed)
         telegram(f"A {type(row).__name__.lower()} could not be checked. Look at it in the panel.", "messages")
 

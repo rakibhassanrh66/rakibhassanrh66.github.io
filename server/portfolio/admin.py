@@ -9,6 +9,10 @@ from . import models as m
 from .net import client_ip
 
 
+# Only these can be downloaded. Anything else, including new or unknown states, stays locked.
+OPEN_VERDICTS = ("clean", "unverified", "suspicious")
+
+
 @admin.register(m.Profile)
 class ProfileAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
@@ -73,7 +77,7 @@ class MessageAdmin(RecordAdmin):
     def attachment(self, obj):
         if not obj.file:
             return "none"
-        if obj.verdict in ("waiting", "dangerous"):
+        if obj.verdict not in OPEN_VERDICTS:
             return f"{obj.filename} (locked: {obj.verdict})"
         return format_html('<a href="{}">{}</a>', reverse("admin:message_file", args=[obj.pk]), obj.filename)
 
@@ -81,7 +85,7 @@ class MessageAdmin(RecordAdmin):
         obj = get_object_or_404(m.Message, pk=pk)
         if not self.has_view_permission(request, obj):
             raise PermissionDenied
-        if not obj.file or obj.verdict in ("waiting", "dangerous"):
+        if not obj.file or obj.verdict not in OPEN_VERDICTS:
             raise Http404
         response = FileResponse(obj.file.open("rb"), as_attachment=True, filename=obj.filename, content_type="application/octet-stream")
         response["X-Content-Type-Options"] = "nosniff"

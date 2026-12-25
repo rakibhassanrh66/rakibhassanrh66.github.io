@@ -5,6 +5,7 @@ import zipfile
 import zlib
 from unittest.mock import patch
 
+import pypdf
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -16,6 +17,35 @@ from . import net, scan
 from .models import BlockedAddress, Certificate, Download, DownloadRecord, Message, Visit
 
 PRIVATE = tempfile.mkdtemp()
+
+
+def make_pdf(js=False, password=None):
+    w = pypdf.PdfWriter()
+    w.add_blank_page(100, 100)
+    if js:
+        g = pypdf.generic
+        w._root_object[g.NameObject("/OpenAction")] = g.DictionaryObject({g.NameObject("/S"): g.NameObject("/JavaScript"), g.NameObject("/JS"): g.TextStringObject("app.alert(1)")})
+    if password:
+        w.encrypt(password)
+    out = io.BytesIO()
+    w.write(out)
+    return out.getvalue()
+
+
+def packed_pdf():
+    """JavaScript hidden in a compressed object stream, with a long dictionary and a predictor."""
+    inner = b"5 0 <</S/JavaScript/JS(app.alert(1))>>"
+    rows = b"".join(b"\x00" + inner[i:i + 8].ljust(8) for i in range(0, len(inner), 8))
+    body = zlib.compress(rows)
+    objs = {1: b"<</Type/Catalog/Pages 2 0 R/Names 5 0 R>>", 2: b"<</Type/Pages/Kids[]/Count 0>>",
+            4: b"<</Type/ObjStm" + b" " * 900 + b"/N 1/First 4/Filter/FlateDecode/DecodeParms<</Predictor 12/Columns 8>>/Length %d>>stream\n" % len(body) + body + b"\nendstream"}
+    data, at = b"%PDF-1.7\n", {}
+    for n, o in objs.items():
+        at[n] = len(data)
+        data += b"%d 0 obj" % n + o + b"\nendobj\n"
+    start = len(data)
+    table = b"".join(bytes([t]) + a.to_bytes(3, "big") + bytes([i]) for t, a, i in [(0, 0, 0), (1, at[1], 0), (1, at[2], 0), (1, start, 0), (1, at[4], 0), (2, 4, 0)])
+    return data + b"3 0 obj<</Type/XRef/Size 6/Root 1 0 R/W[1 3 1]/Length %d>>stream\n" % len(table) + table + b"\nendstream\nendobj\nstartxref\n%d\n%%%%EOF" % start
 LIMITS = {"LOOKUP_IP": False, "TELEGRAM_TOKEN": "", "VIRUSTOTAL_KEY": "", "CLAMAV_HOST": "", "OLLAMA_URL": "", "PRIVATE_ROOT": PRIVATE, "CORS_ALLOWED_ORIGINS": ["http://localhost:5199"], "SECURE_SSL_REDIRECT": False}
 
 
@@ -68,13 +98,13 @@ class MessageTests(TestCase):
                 z.writestr(name, rels)
             return f.getvalue()
 
-        packed = b"%PDF-1.7\n1 0 obj<</Type/ObjStm/Filter/FlateDecode>>stream\n" + zlib.compress(b"<</S/JavaScript>>") + b"\nendstream"
         link = "<Relationships><Relationship TargetMode='External' Target='http://x' Type='http://o/{}'/></Relationships>"
         locked = bytearray(docx(link.format("hyperlink")))
         for sign, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # set the encryption bit
             locked[locked.find(sign) + at] |= 1
         for name, data, want in [
-            ("a.pdf", b"%PDF-1.7 <</S/J#61vaScript>>", True), ("b.pdf", packed, True), ("c.pdf", b"%PDF-1.7 <</Type/Page/JSon 1>>", False),
+            ("a.pdf", make_pdf(js=True), True), ("b.pdf", packed_pdf(), True), ("c.pdf", make_pdf(), False), ("p.pdf", make_pdf(password="x"), True), ("q.pdf", b"%PDF-1.7 junk", True),
+            ("ok.csv", b"name,total\nA,-5\n", False), ("bad.csv", b"name\n =HYPERLINK(1)", True), ("slow.csv", b"\n" * 4_000_000, False),
             ("d.docx", docx(link.format("attachedTemplate")), True), ("e.docx", docx(link.format("hyperlink")), False), ("f.docx", bytes(locked), True), ("g.docx", b"PK\x03\x04junk", True),
         ]:
             self.assertEqual(bool(scan.active_content(name, data)), want, name)
@@ -85,7 +115,7 @@ class MessageTests(TestCase):
         with patch.object(scan, "active_content", side_effect=MemoryError):
             self.work()
         self.assertEqual(Message.objects.filter(done=False).count(), 0)
-        self.assertEqual(Message.objects.exclude(file="").get().verdict, "suspicious")
+        self.assertEqual(Message.objects.exclude(file="").get().verdict, "failed")
 
     def test_bot_trap_and_rate_limit(self):
         self.send(website="spam")
@@ -97,7 +127,7 @@ class MessageTests(TestCase):
         doc = io.BytesIO()
         with zipfile.ZipFile(doc, "w") as z:
             z.writestr("word/vbaProject.bin", "x")
-        for name, data, av, want in [("a.pdf", b"%PDF-1.7 ok", "clean", "clean"), ("b.pdf", b"%PDF-1.7 /JavaScript", "clean", "suspicious"), ("c.docx", doc.getvalue(), "clean", "suspicious"), ("d.txt", b"text", "Eicar-Test", "dangerous"), ("e.txt", b"text", "not checked", "unverified")]:
+        for name, data, av, want in [("a.pdf", make_pdf(), "clean", "clean"), ("b.pdf", make_pdf(js=True), "clean", "suspicious"), ("c.docx", doc.getvalue(), "clean", "suspicious"), ("d.txt", b"text", "Eicar-Test", "dangerous"), ("e.txt", b"text", "not checked", "unverified")]:
             Message.objects.all().delete()
             self.assertEqual(self.send(name, data).status_code, 201, name)
             self.work(av=av)

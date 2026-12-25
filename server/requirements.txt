@@ -13,3 +13,4 @@ gunicorn
 whitenoise
 cryptography
 defusedxml
+pypdf
